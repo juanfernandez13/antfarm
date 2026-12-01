@@ -16,3 +16,6 @@ desktop.ini
 *~
 
 .env*
+
+# Crash dumps left by shell tools
+*.stackdump
