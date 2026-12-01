@@ -1,0 +1,18 @@
+node_modules/
+
+# Per-project runtime state; only the flow definition is tracked.
+.antfarm/*
+!.antfarm/flow.json
+
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
+
+.env*

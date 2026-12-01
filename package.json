@@ -1,0 +1,17 @@
+{
+  "name": "antfarm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "init": "node src/init.mjs",
+    "validate:agents": "node scripts/validate-agents.mjs",
+    "rename": "node scripts/rename.mjs",
+    "simulate": "node scripts/simulate.mjs"
+  }
+}

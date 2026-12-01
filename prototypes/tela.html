@@ -1,0 +1,1308 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Tela infinita Antfarm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Layout: a field of dots fills the screen and is the canvas. Left, a drawer you open and close with the
+   three-bar button: the agents you can invoke and the artefacts they made. Top, the two modes you switch
+   between yourself: ideation and construction. Centre, the board of the chosen mode, showing only the ants
+   alive in it. Right, a sheet for the selected agent, artefact or mode. One look, on purpose: dark. */
+:root {
+  color-scheme: dark;
+  --bg: #0E100F; --dot: #262C29; --mound: #3B4640; --lane: rgba(14, 16, 15, .78);
+  --ink: #F1F3EF; --ink-2: #A3ADA5;
+  --card: #171B19; --card-border: #2F3732;
+  --chip: #252B28; --chip-ink: #C9D1CA;
+  --ring: #F1F3EF; --trail: #F1F3EF; --knob: #FFFFFF; --doc: #FFFFFF; --edge: #6F7C73; --a0: #9AA59D;
+  --eye: #171B19; --glint: #FFFFFF; --plate: rgba(255, 255, 255, .17);
+  --think: #B49CF0; --tool: #7CC4DE; --out: #85CFA0; --you: #F09A78;
+  --a5: #3D7DD8; --a6: #8E63D9; --a8: #B07A52; --a9: #3A86B4;
+  --a11: #E97573; --a12: #B56BD6; --a14: #3A9D6E; --a15: #6E7CC4;
+  --font: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --drawer-w: 304px; --sheet-w: 0px;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 13px; line-height: 1.45;
+  overflow: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body.drawer-off { --drawer-w: 0px; }
+body.sheet-open { --sheet-w: 360px; }
+body.sheet-wide { --sheet-w: 520px; --sheet-px: 520px; }
+[hidden] { display: none !important; }
+
+#field, #canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#field { pointer-events: none; }
+#canvas { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#canvas.panning { cursor: grabbing; }
+
+/* ---------- the board of a mode ---------- */
+.lane { fill: var(--lane); stroke: var(--card-border); stroke-width: 1.25; }
+.lane-title { font: 800 12px var(--font); letter-spacing: .09em; fill: var(--ink); }
+.lane-sub { font: 500 11.5px var(--font); fill: var(--ink-2); }
+.done { cursor: pointer; }
+.done-dot { fill: var(--c); }
+.done-name { font: 700 12px var(--font); fill: var(--ink); }
+.done-text { font: 500 12px var(--font); fill: var(--ink-2); }
+.done:hover .done-text, .done:focus-visible .done-text { fill: var(--ink); text-decoration: underline; }
+.done:focus { outline: none; }
+.done.skipped { cursor: default; opacity: .55; }
+
+/* ---------- lines between ants: who may call whom ---------- */
+.edge { fill: none; stroke: var(--edge); stroke-width: 2; stroke-linecap: round; pointer-events: none; transition: stroke .2s; }
+.edge.active { stroke: var(--c); stroke-width: 2.75; }
+.edge.picked { stroke: var(--you); stroke-width: 2.75; }
+.edge-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.arrowhead { fill: var(--edge); }
+.ghost { fill: none; stroke: var(--ring); stroke-width: 2; stroke-dasharray: 5 5; pointer-events: none; }
+.handle { fill: var(--card); stroke: var(--c); stroke-width: 2; cursor: crosshair; }
+.grab:hover .handle { fill: var(--c); }
+
+/* ---------- a live ant ---------- */
+.node { cursor: pointer; }
+.node:focus { outline: none; }
+.bob { transform-box: fill-box; transform-origin: center; animation: arrive .3s ease-out; }
+.card { fill: var(--card); stroke: var(--card-border); stroke-width: 1.25; transition: stroke .2s; }
+.node:hover .card { stroke: var(--ink-2); }
+.node.working .card { stroke: var(--c); stroke-width: 2; }
+.node.paused .card { stroke: var(--ink-2); stroke-width: 2; stroke-dasharray: 5 4; }
+.node:focus-visible .card { stroke: var(--ring); stroke-width: 2.25; stroke-dasharray: none; }
+.name { font: 700 13px var(--font); fill: var(--ink); }
+.role { font: 500 11px var(--font); fill: var(--ink-2); }
+.act { font: 700 10.5px var(--font); fill: var(--ink-2); }
+.node:hover .act { fill: var(--ink); text-decoration: underline; }
+.tag { font: 700 10px var(--font); fill: var(--ink-2); text-anchor: end; }
+.node.working .tag { fill: var(--c); }
+
+/* ---------- ant icons: one head, one piece of kit per job ---------- */
+.skull { fill: var(--c); }
+.plate { fill: var(--plate); }
+.dark { fill: var(--c); fill: color-mix(in srgb, var(--c) 58%, #000); }
+.scape, .whip { fill: none; stroke: var(--c); stroke: color-mix(in srgb, var(--c) 58%, #000); stroke-linecap: round; stroke-linejoin: round; }
+.scape { stroke-width: 3.2; }
+.whip { stroke-width: 2.2; }
+.eye { fill: var(--eye); }
+.glint { fill: var(--glint); }
+.shut { fill: none; stroke: var(--eye); stroke-width: 2.4; stroke-linecap: round; display: none; }
+.kit { fill: var(--ink); }
+.kit-ring { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+.kit-roll { fill: none; stroke: var(--ink); stroke-width: 11; stroke-linecap: round; }
+.kit-line { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.kit-ink { fill: var(--bg); font: 800 14px var(--font); text-anchor: middle; }
+.is-off .eye, .is-off .glint { display: none; }
+.is-off .shut { display: inline; }
+.is-off { opacity: .5; }
+.feelers { transform-box: fill-box; transform-origin: 50% 100%; }
+.jaw { transform-box: fill-box; }
+.jaw.l { transform-origin: 80% 0%; }
+.jaw.r { transform-origin: 20% 0%; }
+.node.working .feelers, .node:hover .feelers, .row:hover .feelers, .row:focus-visible .feelers { animation: wiggle .5s ease-in-out infinite alternate; }
+.node.working .jaw.l, .row:hover .jaw.l { animation: chew-l .4s ease-in-out infinite alternate; }
+.node.working .jaw.r, .row:hover .jaw.r { animation: chew-r .4s ease-in-out infinite alternate; }
+
+/* ---------- balloons and ants ---------- */
+.balloon, .trail { pointer-events: none; }
+.pop { transform-box: fill-box; transform-origin: 0% 100%; animation: pop .22s ease-out; }
+.b-box { fill: var(--card); stroke: var(--c); stroke-width: 1.5; }
+.b-text { font: 600 11.5px var(--font); fill: var(--ink); }
+.balloon.tool .b-text { font: 500 11px var(--mono); }
+.scent { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 1 7; stroke-linecap: round; opacity: .7; }
+.mini ellipse, .mini .seg { fill: var(--trail); }
+.mini path { fill: none; stroke: var(--trail); stroke-width: .8; stroke-linecap: round; }
+.mini .load { fill: var(--c); stroke: var(--bg); stroke-width: .8; }
+.mini .sheet-load { fill: var(--doc); stroke: var(--bg); stroke-width: .8; }
+
+@keyframes arrive { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes chew-l { from { transform: rotate(0); } to { transform: rotate(13deg); } }
+@keyframes chew-r { from { transform: rotate(0); } to { transform: rotate(-13deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .feelers, .jaw, .bob, .pop { animation: none !important; }
+  .card, .drawer { transition: none; }
+}
+
+/* ---------- panels ---------- */
+.panel { position: fixed; z-index: 4; top: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--card); overflow-y: auto;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.drawer { left: 0; width: min(304px, 100%); border-right: 1px solid var(--card-border); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: 14px; transition: transform .2s; }
+body.drawer-off .drawer { transform: translateX(-102%); }
+.sheet { right: 0; width: min(var(--sheet-px, 360px), 100%); border-left: 1px solid var(--card-border); padding-left: 16px; padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.burger {
+  position: fixed; z-index: 7; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px));
+  width: 36px; height: 36px; display: grid; place-content: center; gap: 4px; padding: 0; cursor: pointer;
+  background: var(--card); border: 1px solid var(--card-border); border-radius: 9px;
+}
+.burger span { display: block; width: 16px; height: 2px; border-radius: 1px; background: var(--ink); }
+.burger:hover { border-color: var(--ink-2); }
+.mark { display: flex; align-items: center; gap: 9px; padding-left: 44px; min-height: 30px; }
+.logo { flex: none; }
+.logo circle { fill: var(--ink); transition: r .28s ease; }
+.mark { cursor: default; }
+.brand { font-weight: 800; font-size: 19px; letter-spacing: -.025em; line-height: 1; }
+.badge { margin-left: auto; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--chip); color: var(--chip-ink); }
+.sub { margin: 0; color: var(--ink-2); font-size: 12px; }
+.sub strong { color: var(--ink); font-weight: 700; }
+h2 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+h2:focus { outline: none; }
+h3 { margin: 0; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+.tabs { display: flex; gap: 4px; padding: 3px; border-radius: 9px; background: var(--chip); }
+.tabs button { flex: 1; font: 700 12.5px/1 var(--font); color: var(--ink-2); background: transparent; border: 0; border-radius: 7px; padding: 8px 10px; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); }
+.btn { font: 700 12.5px/1 var(--font); color: var(--ink); background: transparent; border: 0; border-radius: 7px; padding: 8px 10px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.btn:hover { background: var(--chip); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.line { border: 1px solid var(--card-border); }
+.btn.solid { color: var(--bg); background: var(--ink); }
+.btn.solid:hover { background: var(--ink); opacity: .88; }
+.btn:focus-visible, .burger:focus-visible, .tabs button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible, .row:focus-visible { outline: 2.5px solid var(--ring); outline-offset: 1px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border: 1px solid var(--card-border); border-radius: 10px; min-width: 0; cursor: pointer; }
+.row:hover { border-color: var(--ink-2); }
+.row svg { width: 34px; height: 37px; flex: none; }
+.row .txt { flex: 1; min-width: 0; }
+.row .txt b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.row .txt span { display: block; color: var(--ink-2); font-size: 11.5px; overflow-wrap: anywhere; }
+.row .txt .busy { color: var(--c); font-weight: 700; }
+.kind { flex: none; font-size: 9.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; padding: 3px 6px; border-radius: 6px; background: var(--chip); color: var(--chip-ink); }
+.empty { padding: 10px; border: 1px dashed var(--card-border); border-radius: 10px; color: var(--ink-2); }
+.sheet-head { display: flex; align-items: center; gap: 10px; }
+.sheet-head svg { width: 52px; height: 56px; flex: none; }
+.sheet-head .who { flex: 1; min-width: 0; }
+.mode { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+.note { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--chip); color: var(--chip-ink); font-size: 11.5px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.controls label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+select { font: 600 12.5px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--card-border); border-radius: 7px; padding: 6px 8px; min-width: 0; }
+.toggle { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 10px; margin: 0; background: var(--card-border); position: relative; cursor: pointer; flex: none; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); transition: transform .18s; }
+.toggle:checked { background: var(--c, var(--out)); }
+.toggle:checked::after { transform: translateX(14px); }
+.toggle:disabled { opacity: .5; cursor: default; }
+.log { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 120px; overflow-y: auto; display: grid; gap: 8px; align-content: start; }
+.log li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 9px; min-width: 0; }
+.log .k { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-2); }
+.log .k time { font-weight: 500; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.log .text { overflow-wrap: anywhere; }
+.log .think .k span { color: var(--think); }
+.log .tool .k span { color: var(--tool); }
+.log .out .k span { color: var(--out); }
+.log .you .k span { color: var(--you); }
+.log .tool .text { font-family: var(--mono); font-size: 12px; }
+.log .status { color: var(--ink-2); font-size: 11.5px; }
+form { display: grid; gap: 6px; }
+form label, .lbl { font-weight: 700; }
+textarea { font: 500 13px/1.45 var(--font); color: var(--ink); background: var(--bg); border: 1px solid var(--card-border); border-radius: 9px; padding: 8px 10px; resize: none; width: 100%; box-sizing: border-box; }
+form .btn { justify-self: end; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips li { display: inline-flex; align-items: center; gap: 2px; padding-left: 9px; border-radius: 8px; background: var(--chip); color: var(--chip-ink); font-weight: 700; }
+.chips .none { padding: 5px 9px; font-weight: 500; }
+.want { display: grid; gap: 8px; padding: 9px 10px; border: 1px solid var(--you); border-radius: 9px; }
+input[type="text"] { flex: 1; min-width: 0; font: 600 12.5px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--card-border); border-radius: 7px; padding: 6px 8px; }
+.lane-link { font: 700 11px var(--font); fill: var(--ink-2); text-anchor: end; cursor: pointer; }
+.lane-link:hover, .lane-link:focus-visible { fill: var(--ink); text-decoration: underline; outline: none; }
+.viewer { border: 1px solid var(--card-border); border-radius: 9px; background: var(--bg); overflow: auto; min-height: 120px; max-height: 58vh; }
+.viewer svg { display: block; width: 100%; height: auto; min-width: 300px; }
+.viewer iframe { display: block; width: 100%; height: 340px; border: 0; background: #FFFFFF; border-radius: 8px; }
+.viewer pre { margin: 0; padding: 10px 12px; font: 500 12px/1.5 var(--mono); white-space: pre; }
+.viewer .add { color: var(--out); }
+.viewer .del { color: var(--you); }
+.viewer .hunk { color: var(--tool); }
+.f-node { fill: var(--card); stroke: var(--ink-2); stroke-width: 1.5; }
+.f-text { font: 600 12px var(--font); fill: var(--ink); text-anchor: middle; }
+.f-edge { fill: none; stroke: var(--ink-2); stroke-width: 1.6; }
+.f-head { fill: var(--ink-2); }
+.f-label { font: 600 11px var(--font); fill: var(--ink); text-anchor: middle; }
+.f-label-bg { fill: var(--bg); }
+pre.doc { margin: 0; padding: 10px 12px; border: 1px solid var(--card-border); border-radius: 9px; background: var(--bg); font: 500 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.float {
+  position: fixed; z-index: 3; transform: translateX(-50%);
+  left: calc(var(--drawer-w) + (100% - var(--drawer-w) - var(--sheet-w)) / 2);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px; padding: 4px;
+  width: max-content; max-width: calc(100% - var(--drawer-w) - var(--sheet-w) - 24px);
+  background: var(--card); border: 1px solid var(--card-border); border-radius: 10px;
+}
+.modes { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.modes .tabs { padding: 0; background: transparent; }
+.modes .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
+.modes .tabs button.out { text-decoration: line-through; }
+.bar { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.float .sep { width: 1px; align-self: stretch; margin: 4px 3px; background: var(--card-border); }
+@media (max-width: 860px) {
+  :root, body.sheet-open, body.sheet-wide { --drawer-w: 0px; --sheet-w: 0px; }
+  .drawer { z-index: 6; width: min(304px, 88%); }
+  .sheet { top: auto; left: 0; width: 100%; height: 64%; border-left: 0; border-top: 1px solid var(--card-border); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-top: 14px; z-index: 5; }
+  .modes { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); transform: none; max-width: calc(100% - 72px); }
+  body.sheet-open .bar { display: none; }
+}
+</style>
+
+<canvas id="field" aria-hidden="true"></canvas>
+<svg id="canvas" role="group" aria-label="Quadro do modo atual. Arraste o fundo para mover e use Ctrl com rolagem para zoom.">
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="arrowhead" d="M0 .6L8 4L0 7.4Z"></path>
+    </marker>
+  </defs>
+  <g id="world">
+    <g id="edges"></g>
+    <g id="trails"></g>
+    <g id="nodes"></g>
+    <g id="balloons"></g>
+  </g>
+</svg>
+
+<button type="button" class="burger" id="burger" aria-label="Mostrar ou esconder o formigueiro" aria-expanded="true" aria-controls="drawer"><span></span><span></span><span></span></button>
+
+<aside class="panel drawer" id="drawer" aria-label="Formigueiro: agentes e artefatos">
+  <div class="mark">
+    <svg class="logo" id="logo" viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"></svg>
+    <span class="brand">antfarm</span>
+    <span class="badge">Demonstração</span>
+  </div>
+  <p class="sub">Tarefa <strong>login por e-mail</strong>. Você escolhe o modo e quem entra.</p>
+  <div class="tabs" role="tablist" aria-label="Conteúdo do formigueiro">
+    <button type="button" role="tab" id="tab-agents" aria-selected="true" aria-controls="pane-agents">Agentes</button>
+    <button type="button" role="tab" id="tab-arts" aria-selected="false" aria-controls="pane-arts">Artefatos <span id="art-count">0</span></button>
+  </div>
+  <div id="pane-agents" role="tabpanel" aria-labelledby="tab-agents"><ul class="list" id="list-agents"></ul></div>
+  <div id="pane-arts" role="tabpanel" aria-labelledby="tab-arts" hidden><ul class="list" id="list-arts"></ul></div>
+</aside>
+
+<div class="float modes">
+  <div class="tabs" role="tablist" aria-label="Modo de trabalho">
+    <button type="button" role="tab" id="m-idea" aria-selected="true">Idealização</button>
+    <button type="button" role="tab" id="m-build" aria-selected="false">Construção</button>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" class="btn" id="m-prompt">Prompt do modo</button>
+  <button type="button" class="btn" id="m-flow">Fluxograma</button>
+</div>
+
+<aside class="panel sheet" id="sheet" aria-label="Detalhes" hidden>
+  <section class="mode" id="mode-agent" hidden>
+    <div class="sheet-head">
+      <svg id="sh-face" viewBox="-40 -48 80 86" aria-hidden="true"></svg>
+      <div class="who"><h2 id="sh-name" tabindex="-1"></h2><p class="sub" id="sh-role"></p></div>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <p class="note">Dados simulados. O painel ainda não está ligado a uma sessão real do Claude Code.</p>
+    <div class="controls">
+      <label><input type="checkbox" class="toggle" id="sh-on" role="switch"> <span id="sh-on-label">Ligado</span></label>
+      <button type="button" class="btn line" id="sh-pause" aria-pressed="false">Pausar</button>
+      <label>Modelo <select id="sh-model"><option>haiku</option><option>sonnet</option><option>opus</option></select></label>
+    </div>
+    <p class="sub" id="sh-state" aria-live="polite"></p>
+    <div class="controls">
+      <button type="button" class="btn solid" id="sh-invoke">Invocar neste modo</button>
+      <button type="button" class="btn line" id="sh-takeout">Tirar do quadro</button>
+    </div>
+    <h3>Skills</h3>
+    <ul class="chips" id="sh-skills"></ul>
+    <div class="want" id="sh-want" hidden></div>
+    <div class="controls">
+      <input type="text" id="sh-skill" placeholder="nome da skill" aria-label="Nome da skill para ensinar" maxlength="40">
+      <button type="button" class="btn line" id="sh-skill-add">Ensinar</button>
+    </div>
+    <h3>O que ele pensou e fez</h3>
+    <ol class="log" id="sh-log"></ol>
+    <form id="sh-form">
+      <label for="sh-msg">Mensagem para <span id="sh-to"></span></label>
+      <textarea id="sh-msg" rows="2" placeholder="Chega na próxima ferramenta que ele usar"></textarea>
+      <button type="submit" class="btn solid">Enviar</button>
+    </form>
+  </section>
+
+  <section class="mode" id="mode-art" hidden>
+    <div class="sheet-head">
+      <div class="who"><h2 id="ar-name" tabindex="-1"></h2><p class="sub" id="ar-meta"></p></div>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Como ver o artefato">
+      <button type="button" role="tab" id="ar-tab-view" aria-selected="true">Visualizar</button>
+      <button type="button" role="tab" id="ar-tab-code" aria-selected="false">Código</button>
+    </div>
+    <div class="viewer" id="ar-view"></div>
+    <pre class="doc" id="ar-text" hidden></pre>
+    <p class="sub" id="ar-note" hidden></p>
+    <h3>Chamar um agente neste artefato</h3>
+    <div class="controls">
+      <select id="ar-agent" aria-label="Agente"></select>
+      <button type="button" class="btn solid" id="ar-invoke">Chamar</button>
+    </div>
+    <p class="sub">O agente entra no modo atual, trabalha em cima deste artefato e entrega um novo.</p>
+  </section>
+
+  <section class="mode" id="mode-mode" hidden>
+    <div class="sheet-head">
+      <div class="who"><h2 id="mo-title" tabindex="-1"></h2><p class="sub" id="mo-sub"></p></div>
+      <button type="button" class="btn" data-close>Fechar</button>
+    </div>
+    <div class="controls">
+      <label><input type="checkbox" class="toggle" id="mo-on" role="switch"> <span id="mo-on-label">Entra nesta tarefa</span></label>
+    </div>
+    <label class="lbl" for="mo-prompt">Prompt do modo</label>
+    <textarea id="mo-prompt" rows="7"></textarea>
+    <p class="sub">É o que o orquestrador recebe ao entrar neste modo. Vale a partir da próxima vez que alguém for invocado.</p>
+  </section>
+</aside>
+
+<nav class="float bar" aria-label="Controles da tela">
+  <button type="button" class="btn" id="play">Rodar exemplo</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" class="btn" id="bal" aria-pressed="true">Balões: ligados</button>
+  <button type="button" class="btn" id="unlink" hidden>Remover ligação</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" class="btn" id="zout" aria-label="Diminuir zoom">−</button>
+  <button type="button" class="btn" id="zlabel" aria-label="Voltar o zoom para 100%">100%</button>
+  <button type="button" class="btn" id="zin" aria-label="Aumentar zoom">+</button>
+  <button type="button" class="btn" id="fit">Enquadrar</button>
+</nav>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = id => document.getElementById(id);
+  const svg = $('canvas'), world = $('world'), field = $('field'), fx = field.getContext('2d');
+  const gEdges = $('edges'), gTrails = $('trails'), gNodes = $('nodes'), gBalloons = $('balloons');
+  const mk = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+  const h = (tag, props, ...kids) => {
+    const e = Object.assign(document.createElement(tag), props || {});
+    for (const k of kids) e.append(k);
+    return e;
+  };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const clock = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  const HW = 118, HH = 38, CW = HW * 2 + 24, BW = 24 * 2 + CW + HW * 2, GRID = 24, READY = 'pronta para trabalhar';
+
+  // Each agent wears one piece of kit. A kit is a list of shapes: [tag, attributes, class].
+  const KITS = {
+    orchestrator: [['path', { d: 'M-17 -20L-17 -36L-8.5 -28L0 -39L8.5 -28L17 -36L17 -20Z' }, 'kit']],
+    interrogator: [['circle', { cx: 28, cy: -28, r: 10.5 }, 'kit'], ['text', { x: 28, y: -23, text: '?' }, 'kit-ink']],
+    critic: [['circle', { cx: 13, cy: -3, r: 11 }, 'kit-ring'], ['path', { d: 'M22 4Q28 15 21 24' }, 'kit-ring']],
+    // Round glasses and a rolled-up plan under the arm.
+    architect: [['circle', { cx: -13, cy: -3, r: 10 }, 'kit-ring'], ['circle', { cx: 13, cy: -3, r: 10 }, 'kit-ring'], ['path', { d: 'M-3.5 -4H3.5' }, 'kit-ring'],
+      ['path', { d: 'M9 28L33 11' }, 'kit-roll'], ['path', { d: 'M17.8 15L24.2 24M30.7 11a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0' }, 'kit-line']],
+    builder: [['path', { d: 'M-25 -9C-25 -32 25 -32 25 -9Z' }, 'kit'], ['rect', { x: -30, y: -11.5, width: 60, height: 5.5, rx: 2.75 }, 'kit'], ['path', { d: 'M0 -26V-12' }, 'kit-line']],
+    reviewer: [['path', { d: 'M24 3L36 7V17C36 25 31 30 24 33C17 30 12 25 12 17V7Z' }, 'kit'], ['path', { d: 'M18.5 17.5L22.5 21.5L29.5 13' }, 'kit-line']],
+    keeper: [['rect', { x: 12, y: 8, width: 25, height: 19, rx: 2.5 }, 'kit'], ['path', { d: 'M24.5 9V26M16 14H21M16 19H21M28 14H33M28 19H33' }, 'kit-line']],
+    designer: [['ellipse', { cx: -5, cy: -24, rx: 23, ry: 8.5, transform: 'rotate(-12 -5 -24)' }, 'kit'], ['circle', { cx: -3, cy: -34, r: 2.4 }, 'kit']],
+    prototyper: [['circle', { cx: 28, cy: -27, r: 9.5 }, 'kit'], ['rect', { x: 24, y: -18.5, width: 8, height: 6, rx: 1.5 }, 'kit'], ['path', { d: 'M25 -26L28 -22L31 -26' }, 'kit-line']]
+  };
+  const SKULL = 'M0 -24C13 -24 27 -17 27 -3C27 9 17 19 9 22C6 23.2 3 24 0 24C-3 24 -6 23.2 -9 22C-17 19 -27 9 -27 -3C-27 -17 -13 -24 0 -24Z';
+  const JAWS = ['M-10 18C-17 20 -16 30 -1.2 31.6C-7 28.6 -8.4 24.6 -3.6 21Z', 'M10 18C17 20 16 30 1.2 31.6C7 28.6 8.4 24.6 3.6 21Z'];
+
+  // The catalogue: six core agents, two more kept for when they are needed.
+  const AGENTS = [
+    { id: 'interrogator', name: 'interrogador', role: 'pergunta até não sobrar dúvida', model: 'sonnet', c: 6 },
+    { id: 'critic', name: 'crítico', role: 'questiona o porquê', model: 'sonnet', c: 8 },
+    { id: 'architect', name: 'arquiteto', role: 'módulos e dados', model: 'opus', c: 9 },
+    { id: 'builder', name: 'programador', role: 'especialista de código', model: 'sonnet', c: 14 },
+    { id: 'reviewer', name: 'segurança', role: 'segurança e privacidade', model: 'opus', c: 15 },
+    { id: 'keeper', name: 'guardião', role: 'memória do projeto', model: 'sonnet', c: 5 },
+    { id: 'designer', name: 'designer', role: 'design system', model: 'sonnet', c: 12 },
+    { id: 'prototyper', name: 'prototipista', role: 'testa uma ideia', model: 'haiku', c: 11 }
+  ];
+  // Two modes. You switch between them; nothing moves from one to the other on its own.
+  const MODES = {
+    idea: { id: 'idea', name: 'Idealização', on: true, nodes: { orchestrator: [0, 0], interrogator: [-140, 150], architect: [140, 150], critic: [-140, 300], designer: [140, 300], keeper: [0, 450] },
+      links: [['orchestrator', 'interrogator'], ['orchestrator', 'architect'], ['interrogator', 'critic'], ['architect', 'designer'], ['orchestrator', 'keeper']], suggest: ['interrogator', 'critic', 'architect', 'prototyper', 'keeper'], done: [],
+      prompt: 'Antes de construir, descubra o que realmente precisa existir. Pergunte até não sobrar ambiguidade, questione cada funcionalidade e registre as decisões. Não escreva código de produção neste modo.' },
+    build: { id: 'build', name: 'Construção', on: true, nodes: { orchestrator: [0, 0], builder: [0, 150], designer: [-270, 300], reviewer: [0, 300], keeper: [270, 300] },
+      links: [['orchestrator', 'builder'], ['builder', 'designer'], ['builder', 'reviewer'], ['builder', 'keeper']], suggest: ['builder', 'designer', 'reviewer', 'keeper'], done: [],
+      prompt: 'Construa o menor código que resolve, com o teste antes. Contrato primeiro, depois a implementação, depois a revisão. Decisão de arquitetura não se toma aqui: volte para a Idealização.' }
+  };
+  // What "Rodar exemplo" plays in each mode: groups run one after another; agents inside a group run together.
+  const EXAMPLE = {
+    idea: [
+      [{ a: 'interrogator', task: 'esclarecer o login por e-mail', think: 'Falta saber o que acontece quando o e-mail não existe.', tool: 'antfarm ask "Conta inexistente: criar ou recusar?"',
+         art: ['spec-login.md', 'spec', 'Login por e-mail com link mágico.\nConta inexistente: recusar com mensagem neutra.\nFora do escopo: login social.'] }],
+      [{ a: 'critic', task: 'questionar a spec', think: 'Login social não resolve o problema de nenhum usuário do PRODUCT.md.', tool: 'Read docs/spec-login.md',
+         art: ['vereditos-login.md', 'vereditos', 'Login por e-mail: manter.\nLogin social: cortar.\nLembrar dispositivo: adiar.'] },
+       { a: 'architect', task: 'decidir onde a sessão mora', think: 'Cabe no módulo de contas. Não justifica um serviço separado.', tool: 'Grep "module" src/',
+         art: ['adr-0004-sessao.md', 'decisão', 'Sessão dentro do monolito modular.\nTabela sessions, normalizada.\nMigration reversível.'] }],
+      [{ a: 'keeper', task: 'registrar termos e decisões', think: 'Há um termo novo e uma decisão para registrar.', tool: 'Edit GLOSSARY.md',
+         art: ['GLOSSARY.md', 'memória', 'Termo novo: link mágico.\nADR 0004 aceito.'] }]
+    ],
+    build: [
+      [{ a: 'builder', task: 'contrato da API', think: 'Contrato primeiro, depois a rota.', tool: 'Edit docs/contracts.md',
+         art: ['contracts.md', 'contrato', 'POST /sessions { email }\n201: link enviado\n429: muitas tentativas'] }],
+      [{ a: 'builder', task: 'rota POST /sessions', think: 'Escrevo o teste que falha antes de escrever a rota.', tool: 'Bash npm test -- sessions',
+         art: ['código: POST /sessions', 'código', 'src/accounts/sessions.ts\n6 testes passam.'] },
+       { a: 'builder', task: 'tela de login', think: 'Uso só o campo e o botão do design system.', tool: 'Edit src/app/login/page.tsx',
+         art: ['código: tela de login', 'código', 'src/app/login/page.tsx\n4 testes passam.'] }],
+      [{ a: 'reviewer', task: 'revisar autenticação e dados pessoais', think: 'Autenticação nova: confiro a matriz papel × recurso × ação.', tool: 'Read docs/contracts.md',
+         art: ['revisao-login.md', 'revisão', '1 achado: falta limite de tentativas por IP.\nLogs sem e-mail em texto puro.'] }]
+    ]
+  };
+
+  const byId = {};
+  let insts = [], arts = [], artSeq = 0, balloonsOn = true, at = MODES.idea, running = false;
+  let mode = null, selected = null, pickedArt = null;
+  // The skills each ant starts with, and who calls whom in the example (anyone not listed is called by you).
+  const SKILLS = { interrogator: ['grilling'], critic: [], architect: ['codebase-design'], builder: ['tdd', 'ponytail'], reviewer: [], keeper: ['domain-modeling'], designer: ['impeccable'], prototyper: ['prototype'] };
+  const CALLERS = { idea: { critic: 'interrogator', designer: 'architect' }, build: { designer: 'builder', reviewer: 'builder', keeper: 'builder' } };
+  const ROOT = { id: 'orchestrator', name: 'você', role: 'orquestrador: a sua sessão', model: 'sessão', c: 0, root: true, log: [], inbox: [], skills: [], colour: css('--a0') };
+  AGENTS.forEach(a => { Object.assign(a, { log: [], inbox: [], off: false, paused: false, wants: null, skills: SKILLS[a.id].slice(), colour: css('--a' + a.c) }); byId[a.id] = a; });
+  byId.orchestrator = ROOT;
+  EXAMPLE.idea[1].push({ a: 'designer', task: 'esboçar a tela de login', think: 'Um campo, um botão e uma frase. Nada além disso.', tool: 'Write design-system/login.html',
+    art: ['esboco-login.html', 'html', '<!doctype html><meta charset="utf-8"><style>body{font:15px system-ui;margin:0;display:grid;place-items:center;height:100vh;background:#f4f5f2}div{width:240px;padding:20px;background:#fff;border:1px dashed #9aa59d;border-radius:14px;display:grid;gap:10px}i{display:block;height:34px;border-radius:9px;background:#e7ebe4}b{display:block;height:34px;border-radius:9px;background:#1c211e}</style><div><strong>Entrar</strong><i></i><b></b></div>'] });
+  EXAMPLE.build[1][1].a = 'designer';
+  EXAMPLE.build[2][0].wants = 'security-audit';
+  EXAMPLE.build.push([{ a: 'keeper', task: 'relatório de entrega', think: 'Consolido o que foi decidido e o que deu errado.', tool: 'Write docs/reports/login.md',
+    art: ['relatorio-login.md', 'relatório', 'Entregue: login por e-mail.\nPendente: limite de tentativas por IP.'] }]);
+
+  /* ---------- the ant icon: head plus kit ---------- */
+  function drawAnt(parent, a) {
+    const feelers = mk('g', { class: 'feelers' }, parent);
+    mk('path', { class: 'scape', d: 'M-9 -21L-18 -35' }, feelers);
+    mk('path', { class: 'whip', d: 'M-18 -35L-30 -39' }, feelers);
+    mk('path', { class: 'scape', d: 'M9 -21L18 -35' }, feelers);
+    mk('path', { class: 'whip', d: 'M18 -35L30 -39' }, feelers);
+    mk('ellipse', { class: 'dark', cx: -30.5, cy: -39.2, rx: 3.2, ry: 2.3 }, feelers);
+    mk('ellipse', { class: 'dark', cx: 30.5, cy: -39.2, rx: 3.2, ry: 2.3 }, feelers);
+    mk('path', { class: 'jaw l dark', d: JAWS[0] }, parent);
+    mk('path', { class: 'jaw r dark', d: JAWS[1] }, parent);
+    mk('path', { class: 'skull', d: SKULL }, parent);
+    mk('ellipse', { class: 'plate', cx: 0, cy: 12.5, rx: 9, ry: 6.5 }, parent);
+    mk('ellipse', { class: 'eye', cx: -13, cy: -3, rx: 6.4, ry: 8.4, transform: 'rotate(-14 -13 -3)' }, parent);
+    mk('ellipse', { class: 'eye', cx: 13, cy: -3, rx: 6.4, ry: 8.4, transform: 'rotate(14 13 -3)' }, parent);
+    mk('circle', { class: 'glint', cx: -11.4, cy: -6.4, r: 2.1 }, parent);
+    mk('circle', { class: 'glint', cx: 14.6, cy: -6.4, r: 2.1 }, parent);
+    mk('path', { class: 'shut', d: 'M-19 -2Q-13 3.5 -7 -2M7 -2Q13 3.5 19 -2' }, parent);
+    for (const [tag, attrs, cls] of KITS[a.id] || []) {
+      const { text, ...rest } = attrs, el = mk(tag, Object.assign({ class: cls }, rest), parent);
+      if (text) el.textContent = text;
+    }
+  }
+  function avatar(a) {
+    const s = mk('svg', { viewBox: '-40 -48 80 86', 'aria-hidden': 'true' });
+    if (a.off) s.setAttribute('class', 'is-off');
+    drawAnt(mk('g', null, s), a);
+    return s;
+  }
+
+  /* ---------- the dot field: it swells under the pointer and draws the anthill or the ant you point at ---------- */
+  const MW = 24, MH = 28, MX0 = BW / 2 - MW * GRID / 2 + GRID / 2, MY0 = 60, masks = {}, shown = new Float32Array(MW * MH);
+  let want = null, tint = css('--mound'), ptr = { x: -9999, y: -9999 }, dpr = 1;
+  function raster(draw) {
+    const s = 4, c = document.createElement('canvas'), x = c.getContext('2d'), m = new Float32Array(MW * MH), k = MW * s / 90;
+    c.width = MW * s; c.height = MH * s;
+    x.fillStyle = x.strokeStyle = '#fff'; x.lineCap = x.lineJoin = 'round';
+    x.setTransform(k, 0, 0, k, MW * s / 2, MH * s * .58);
+    draw(x);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
+      let sum = 0;
+      for (let v = 0; v < s; v++) for (let u = 0; u < s; u++) sum += d[((j * s + v) * c.width + i * s + u) * 4 + 3];
+      m[j * MW + i] = sum / (s * s * 255);
+    }
+    return m;
+  }
+  for (const a of [...AGENTS, ROOT, { id: 'ant' }]) masks[a.id] = raster(x => {   // 'ant' is the bare head, with no kit
+    x.fill(new Path2D(SKULL)); x.fill(new Path2D(JAWS[0])); x.fill(new Path2D(JAWS[1]));
+    x.lineWidth = 3.6; x.stroke(new Path2D('M-9 -21L-18 -35L-30 -39M9 -21L18 -35L30 -39'));
+    for (const [tag, at, cls] of KITS[a.id] || []) {
+      if (cls === 'kit-line' || cls === 'kit-ink') continue;
+      const p = new Path2D();
+      if (tag === 'path') p.addPath(new Path2D(at.d));
+      else if (tag === 'circle') p.arc(at.cx, at.cy, at.r, 0, 7);
+      else if (tag === 'ellipse') p.ellipse(at.cx, at.cy, at.rx, at.ry, -.2, 0, 7);
+      else if (tag === 'rect') p.rect(at.x, at.y, at.width, at.height);
+      if (cls === 'kit-ring' || cls === 'kit-roll') { x.lineWidth = cls === 'kit-roll' ? 11 : 3; x.stroke(p); } else x.fill(p);
+    }
+    x.globalCompositeOperation = 'destination-out';
+    for (const sx of [-13, 13]) { x.beginPath(); x.ellipse(sx, -3, 6.4, 8.4, sx < 0 ? -.24 : .24, 0, 7); x.fill(); }
+    x.globalCompositeOperation = 'source-over';
+  });
+  masks.mound = (() => {   // the anthill: a mound with a shaft and three chambers
+    const m = new Float32Array(MW * MH), rooms = [[7, 13], [17, 17], [9, 22]];
+    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
+      const u = (i - (MW - 1) / 2) / ((MW - 1) / 2), v = (j - 4) / (MH - 5);
+      let val = clamp((v - u * u * 1.05) * 2.6 + .1, 0, 1);
+      if (Math.abs(i - 11.5) < 1 && j > 6) val *= .08;
+      for (const [rx, ry] of rooms) { if (Math.hypot((i - rx) / 2.4, j - ry) < 1.5) val *= .08; if (j === ry && (i - 11.5) * (rx - 11.5) > 0 && Math.abs(i - 11.5) < Math.abs(rx - 11.5)) val *= .08; }
+      m[j * MW + i] = val * .62;
+    }
+    return m;
+  })();
+  // The logo is the mascot: the ant drawn in dots. Under the pointer the same dots pile into the anthill.
+  const LOGO_N = 9, logoDots = [];
+  const shrink = mask => {
+    const out = [];
+    for (let r = 0; r < LOGO_N; r++) for (let c = 0; c < LOGO_N; c++) {
+      let sum = 0, n = 0;
+      for (let j = Math.floor(r * MH / LOGO_N); j < Math.floor((r + 1) * MH / LOGO_N); j++)
+        for (let i = Math.floor(c * MW / LOGO_N); i < Math.floor((c + 1) * MW / LOGO_N); i++) { sum += mask[j * MW + i]; n++; }
+      out.push(clamp(sum / n, 0, 1));
+    }
+    return out;
+  };
+  const logoShapes = { mound: shrink(masks.mound).map(v => clamp(v / .62, 0, 1)), ant: shrink(masks.ant) };
+  for (let i = 0; i < LOGO_N * LOGO_N; i++) logoDots.push(mk('circle', { cx: 1.8 + (i % LOGO_N) * 3.3, cy: 1.8 + Math.floor(i / LOGO_N) * 3.3, r: .4 }, $('logo')));
+  const setLogo = shape => logoDots.forEach((dot, i) => { dot.style.r = (.3 + 1.32 * logoShapes[shape][i]).toFixed(2) + 'px'; });
+  setLogo('ant');
+  const mark = document.querySelector('.mark');
+  mark.addEventListener('pointerenter', () => { setLogo('mound'); want = masks.ant; tint = css('--ink-2'); });
+  mark.addEventListener('pointerleave', () => { setLogo('ant'); point(selected); });
+
+  function point(a) { want = a ? masks[a.id] : masks.mound; tint = a ? a.colour : css('--mound'); }
+  function sizeField() { dpr = Math.min(2, devicePixelRatio || 1); field.width = innerWidth * dpr; field.height = innerHeight * dpr; }
+  function drawField() {
+    const w = innerWidth, hgt = innerHeight, k = view.k, grow = clamp(k, .65, 1.5);
+    for (let i = 0; i < shown.length; i++) shown[i] += (want[i] - shown[i]) * (reduce ? 1 : .14);
+    let step = GRID;
+    while (step * k < 10) step *= 2;
+    fx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fx.clearRect(0, 0, w, hgt);
+    const x0 = Math.floor(-view.x / k / step) * step, y0 = Math.floor(-view.y / k / step) * step, lit = [];
+    fx.beginPath();
+    for (let wy = y0; wy * k + view.y < hgt + step; wy += step) for (let wx = x0; wx * k + view.x < w + step; wx += step) {
+      const sx = wx * k + view.x, sy = wy * k + view.y, dx = sx - ptr.x, dy = sy - ptr.y, d2 = dx * dx + dy * dy;
+      let r = 1.25 + (d2 < 16900 ? 2.8 * (1 - d2 / 16900) ** 2 : 0);
+      const i = Math.round((wx - MX0) / GRID), j = Math.round((wy - MY0) / GRID);
+      const m = i >= 0 && i < MW && j >= 0 && j < MH ? shown[j * MW + i] : 0;
+      if (m > .03) { lit.push(sx, sy, (r + 6.4 * m) * grow); continue; }
+      r *= grow;
+      fx.moveTo(sx + r, sy); fx.arc(sx, sy, r, 0, 6.2832);
+    }
+    fx.fillStyle = dotColour; fx.fill();
+    fx.beginPath();
+    for (let n = 0; n < lit.length; n += 3) { fx.moveTo(lit[n] + lit[n + 2], lit[n + 1]); fx.arc(lit[n], lit[n + 1], lit[n + 2], 0, 6.2832); }
+    fx.globalAlpha = .5; fx.fillStyle = tint; fx.fill(); fx.globalAlpha = 1;
+  }
+  const dotColour = css('--dot');
+
+  /* ---------- layout: the ants of the mode you chose, loose on the canvas, joined by who may call whom ---------- */
+  let edges = [], pickedEdge = null;
+  const nodeOf = (m, a) => insts.find(n => n.m === m && n.a === a);
+  function addEdge(m, from, to) {
+    let e = edges.find(x => x.from === from && x.to === to);
+    if (e || !from || !to || from === to) return e || null;
+    e = { m, from, to, len: 1, active: 0 };
+    e.el = mk('path', { class: 'edge', 'marker-end': 'url(#arrow)', style: `--c:var(--a${from.a.c})` }, gEdges);
+    e.hit = mk('path', { class: 'edge-hit' }, gEdges);
+    e.hit.__edge = e;
+    edges.push(e);
+    return e;
+  }
+  function removeEdge(e) {
+    e.el.remove(); e.hit.remove();
+    edges = edges.filter(x => x !== e);
+    for (let i = trails.length - 1; i >= 0; i--) if (trails[i].edge === e) { trails[i].g.remove(); trails[i].done(); trails.splice(i, 1); }
+    if (pickedEdge === e) pickEdge(null);
+  }
+  function pickEdge(e) {
+    if (pickedEdge) pickedEdge.el.classList.remove('picked');
+    pickedEdge = e;
+    if (e) e.el.classList.add('picked');
+    $('unlink').hidden = !e;
+  }
+  function layout() {
+    for (const n of insts) {
+      const vis = n.m === at ? 'visible' : 'hidden', t = `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`;
+      n.g.setAttribute('visibility', vis); n.g.setAttribute('transform', t);
+      if (n.balloon) { n.balloon.g.setAttribute('visibility', vis); n.balloon.g.setAttribute('transform', t); }
+    }
+    for (const e of edges) {
+      const vis = e.m === at ? 'visible' : 'hidden', a = e.from, b = e.to, dy = b.y - a.y;
+      e.el.setAttribute('visibility', vis); e.hit.setAttribute('visibility', vis);
+      let d;
+      if (Math.abs(dy) < HH * 1.6) {   // side by side: leave one flank, enter the other
+        const dir = b.x >= a.x ? 1 : -1, sx = a.x + dir * HW, tx = b.x - dir * HW, k = Math.max(36, Math.abs(tx - sx) / 2) * dir;
+        d = `M${sx.toFixed(1)} ${a.y.toFixed(1)}C${(sx + k).toFixed(1)} ${a.y.toFixed(1)} ${(tx - k).toFixed(1)} ${b.y.toFixed(1)} ${tx.toFixed(1)} ${b.y.toFixed(1)}`;
+      } else {                          // above or below: one smooth curve from edge to edge
+        const s = dy > 0 ? 1 : -1, sy = a.y + s * HH, ty = b.y - s * HH, k = Math.max(44, Math.abs(ty - sy) / 2) * s;
+        d = `M${a.x.toFixed(1)} ${sy.toFixed(1)}C${a.x.toFixed(1)} ${(sy + k).toFixed(1)} ${b.x.toFixed(1)} ${(ty - k).toFixed(1)} ${b.x.toFixed(1)} ${ty.toFixed(1)}`;
+      }
+      e.el.setAttribute('d', d); e.hit.setAttribute('d', d);
+      e.len = e.el.getTotalLength() || 1;
+    }
+  }
+
+  /* ---------- view ---------- */
+  const view = { x: 0, y: 0, k: 1 };
+  let touched = false;
+  const wide = () => innerWidth > 860;
+  const room = () => ({ left: wide() && !document.body.classList.contains('drawer-off') ? 304 : 0, right: wide() && !$('sheet').hidden ? (document.body.classList.contains('sheet-wide') ? 520 : 360) : 0 });
+  function apply() {
+    world.setAttribute('transform', `translate(${view.x.toFixed(1)} ${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`);
+    $('zlabel').textContent = Math.round(view.k * 100) + '%';
+  }
+  function zoomAt(cx, cy, k) {
+    k = clamp(k, .2, 2.5);
+    const wx = (cx - view.x) / view.k, wy = (cy - view.y) / view.k;
+    view.k = k; view.x = cx - wx * k; view.y = cy - wy * k;
+    apply();
+  }
+  function fit() {
+    const r = room(), w = innerWidth - r.left - r.right, xs = insts.filter(n => n.m === at).map(n => n.x), ys = insts.filter(n => n.m === at).map(n => n.y);
+    const x0 = Math.min(...xs) - HW - 30, x1 = Math.max(...xs) + HW + 30, y0 = Math.min(...ys) - HH;
+    view.k = clamp((w - 24) / (x1 - x0), .3, 1);
+    view.x = r.left + w / 2 - (x0 + x1) / 2 * view.k;
+    view.y = 96 - y0 * view.k;
+    apply();
+  }
+  const centre = () => { const r = room(); return [r.left + (innerWidth - r.left - r.right) / 2, innerHeight / 2]; };
+
+  /* ---------- ants: in from the drawer with the task, back to it with the artefact ---------- */
+  const trails = [], N = 5, SPACING = 17, SPEED = 150, STEP = 3.4;
+  const LEGS = [
+    'M2.4 -1.6L5.8 -4.6M1 -1.8L-.6 -5.9M-.4 -1.6L-2.2 -5.3M2.4 1.6L3.2 5.3M1 1.8L2.8 5.8M-.4 1.6L-4.9 4.1',
+    'M2.4 -1.6L3.2 -5.3M1 -1.8L2.8 -5.8M-.4 -1.6L-4.9 -4.1M2.4 1.6L5.8 4.6M1 1.8L-.6 5.9M-.4 1.6L-2.2 5.3'
+  ];
+  const FEEL = ['M7.4 -1.2L10.6 -3.2M7.4 1.2L10.2 3.8', 'M7.4 -1.2L10.2 -3.8M7.4 1.2L10.6 3.2'];
+  function makeMini(parent, j, doc) {
+    const g = mk('g', { class: 'mini', visibility: 'hidden' }, parent);
+    const legs = mk('path', { d: LEGS[0] }, g), feel = mk('path', { d: FEEL[0] }, g);
+    mk('ellipse', { cx: -6.2, rx: 4.3, ry: 3 }, g);
+    mk('circle', { class: 'seg', cx: -1.7, r: 1 }, g);
+    mk('ellipse', { cx: 1.2, rx: 2.8, ry: 1.9 }, g);
+    mk('ellipse', { cx: 5.7, rx: 2.5, ry: 2.3 }, g);
+    if (j === 0 && doc) mk('rect', { class: 'sheet-load', x: 7.4, y: -3.4, width: 5.2, height: 6.8, rx: 1 }, g);
+    else if (j === 0) mk('circle', { class: 'load', cx: 9.6, r: 2.6 }, g);
+    return { g, legs, feel, frame: -1, ang: null, side: (j % 2 ? 1 : -1) * (1.2 + Math.random()), lag: (Math.random() - .5) * 5, beat: Math.random() * 6 };
+  }
+  // Ants walk the line between two cards: out with the task, back the same way with the artefact.
+  function walk(edge, reverse, agent, doc) {
+    return new Promise(done => {
+      const g = mk('g', { class: 'trail', style: `--c:var(--a${agent.c})` }, gTrails), ants = [];
+      for (let i = 0; i < N; i++) ants.push(makeMini(g, i, doc));
+      edge.active++;
+      edge.el.classList.add('active');
+      trails.push({ g, edge, reverse, ants, t0: performance.now(), arrived: false, done });
+    });
+  }
+  function stepTrails(now) {
+    for (let i = trails.length - 1; i >= 0; i--) {
+      const t = trails[i], path = t.edge.el, len = t.edge.len, e = (now - t.t0) / 1000, way = t.reverse ? -1 : 1;
+      t.g.setAttribute('visibility', t.edge.m === at ? 'visible' : 'hidden');
+      const lead = reduce ? (e > .5 ? len : 0) : e * SPEED, over = reduce ? e > 1 : lead - (N - 1) * SPACING - 8 > len;
+      t.ants.forEach((ant, j) => {
+        const d = reduce ? len * (j + .5) / N : lead - j * SPACING + (j ? ant.lag : 0);
+        if (d < 0 || d > len) { ant.g.setAttribute('visibility', 'hidden'); ant.ang = null; return; }
+        // Heading comes from a short stretch of the line around the ant, eased, so a curve is walked, not snapped.
+        const pos = t.reverse ? len - d : d;
+        const p = path.getPointAtLength(pos), q = path.getPointAtLength(clamp(pos - 6 * way, 0, len)), f = path.getPointAtLength(clamp(pos + 6 * way, 0, len));
+        const target = Math.atan2(f.y - q.y, f.x - q.x);
+        if (ant.ang === null) ant.ang = target;
+        let da = target - ant.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+        ant.ang += da * .3;
+        const stride = d / STEP + ant.beat, frame = Math.floor(stride) % 2;
+        if (frame !== ant.frame) { ant.frame = frame; ant.legs.setAttribute('d', LEGS[frame]); ant.feel.setAttribute('d', FEEL[frame]); }
+        const side = reduce ? 0 : ant.side + Math.sin(d * .07 + ant.beat) * .9, swing = reduce ? 0 : Math.sin(stride * Math.PI) * 5;
+        const fade = clamp(Math.min(d, len - d) / 12, 0, 1);
+        ant.g.setAttribute('visibility', 'inherit');
+        ant.g.setAttribute('opacity', fade.toFixed(2));
+        ant.g.setAttribute('transform', `translate(${(p.x - Math.sin(ant.ang) * side).toFixed(1)} ${(p.y + Math.cos(ant.ang) * side).toFixed(1)}) rotate(${(ant.ang * 180 / Math.PI + swing).toFixed(1)}) scale(${(.8 + fade * .5).toFixed(2)})`);
+      });
+      if (lead >= len && !t.arrived) { t.arrived = true; t.done(); }
+      if (over) {
+        t.g.remove(); trails.splice(i, 1);
+        if (--t.edge.active <= 0) { t.edge.active = 0; t.edge.el.classList.remove('active'); }
+      }
+    }
+  }
+
+  /* ---------- balloons ---------- */
+  function wrap(text, max, maxLines) {
+    const lines = [];
+    let cur = '';
+    for (const w of text.split(/\s+/)) {
+      if (cur && (cur + ' ' + w).length > max) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = clip(lines[maxLines - 1] + '…', max); }
+    return lines.map(l => clip(l, max + 4));
+  }
+  function hush(n) {
+    if (!n.balloon) return;
+    clearTimeout(n.balloon.timer);
+    n.balloon.g.remove();
+    n.balloon = null;
+  }
+  function say(n, kind, text) {
+    hush(n);
+    if (!balloonsOn || !n.alive) return;
+    const tool = kind === 'tool', lines = wrap(text, tool ? 27 : 31, 3);
+    const w = Math.max(64, Math.max(...lines.map(l => l.length)) * (tool ? 6.75 : 6.3) + 24), hgt = lines.length * 15 + 13, top = -HH - 17 - hgt;
+    const g = mk('g', { class: 'balloon ' + kind, style: `--c:var(--a${n.a.c})`, transform: `translate(${n.x} ${n.y})`, visibility: n.m === at ? 'visible' : 'hidden' }, gBalloons), pop = mk('g', { class: 'pop' }, g);
+    mk('rect', { class: 'b-box', x: -74, y: top, width: w.toFixed(1), height: hgt, rx: tool ? 7 : 13 }, pop);
+    if (tool) mk('path', { class: 'b-box', d: `M-66 ${-HH - 17.8}l5.5 7 5.5 -7`, 'stroke-linejoin': 'round' }, pop);
+    else { mk('circle', { class: 'b-box', cx: -64, cy: -HH - 10.5, r: 3.6 }, pop); mk('circle', { class: 'b-box', cx: -71, cy: -HH - 3.5, r: 2.2 }, pop); }
+    lines.forEach((l, i) => { mk('text', { class: 'b-text', x: -62, y: top + 18 + i * 15 }, pop).textContent = l; });
+    n.balloon = { g, timer: setTimeout(() => hush(n), tool ? 3000 : 4600) };
+  }
+
+  /* ---------- invoking: an ant appears, works, hands back an artefact, and folds into a line ---------- */
+  function log(a, kind, text, extra) {
+    const entry = Object.assign({ kind, text, time: clock() }, extra);
+    a.log.push(entry);
+    if (a.log.length > 60) a.log.shift();
+    if (mode === 'agent' && selected === a) renderLog();
+    return entry;
+  }
+  function spawn(a, m, x, y) {
+    const n = { a, m, alive: true, busy: false, waiting: 0, resident: true, x, y, balloon: null };
+    n.g = mk('g', { class: 'node', tabindex: 0, role: 'button', style: `--c:var(--a${a.c})`, 'aria-label': a.root ? 'Você, o orquestrador. Abrir o prompt do modo.' : `${a.name}. Ver o que pensou e mandar mensagem.` }, gNodes);
+    const bob = mk('g', { class: 'bob' }, n.g);
+    mk('rect', { class: 'card', x: -HW, y: -HH, width: HW * 2, height: HH * 2, rx: 14 }, bob);
+    drawAnt(mk('g', { transform: 'translate(-80 5) scale(.7)' }, bob), a);
+    mk('text', { class: 'name', x: -44, y: -12 }, bob).textContent = a.name;
+    n.roleEl = mk('text', { class: 'role', x: -44, y: 4 }, bob);
+    n.roleEl.textContent = a.root ? a.role : READY;
+    n.actEl = mk('text', { class: 'act', x: -44, y: 24 }, bob);
+    n.actEl.textContent = a.root ? 'chama quem estiver ligado' : 'ver pensamento · falar';
+    n.tag = mk('text', { class: 'tag', x: HW - 12, y: -13 }, bob);
+    n.tag.textContent = a.root ? '' : 'pronta';
+    const grab = mk('g', { class: 'grab' }, n.g);
+    mk('circle', { cy: HH, r: 13, fill: 'transparent' }, grab);
+    mk('circle', { class: 'handle', cy: HH, r: 5 }, grab);
+    n.g.__inst = n;
+    n.g.addEventListener('pointerenter', () => point(a));
+    n.g.addEventListener('pointerleave', () => point(selected));
+    insts.push(n);
+    return n;
+  }
+  // A free place for an ant that joins the mode: beside the lowest row, or a new row under it.
+  function spot(m) {
+    const mine = insts.filter(n => n.m === m), low = Math.max(...mine.map(n => n.y)), row = mine.filter(n => n.y === low);
+    return row.length < 3 ? [Math.max(...row.map(n => n.x)) + CW + 20, low] : [Math.min(...mine.map(n => n.x)), low + 150];
+  }
+  function takeOut(n) {
+    if (n.a.root) return;
+    n.alive = false;
+    hush(n);
+    for (const e of edges.filter(x => x.from === n || x.to === n)) removeEdge(e);
+    n.g.remove();
+    insts = insts.filter(x => x !== n);
+    layout(); refreshLists();
+  }
+  // One ant calls another: the task walks down the line, the callee works, the artefact walks back to the caller.
+  async function invoke(a, m, s, callerId) {
+    const why = !m.on ? 'modo fora da tarefa' : a.off ? 'agente desligado' : null;
+    if (why) { log(a, 'sys', `Não entrou (${s.task}): ${why}.`); return; }
+    const caller = nodeOf(m, byId[callerId]) || nodeOf(m, ROOT);
+    const n = nodeOf(m, a) || spawn(a, m, ...spot(m)), edge = addEdge(m, caller, n);
+    layout(); refreshLists();
+    while (n.busy && n.alive) await wait(200);
+    if (!n.alive || !edges.includes(edge)) return;
+    const waits = !caller.a.root;
+    n.busy = true; n.roleEl.textContent = clip(s.task, 26); n.tag.textContent = 'chegando';
+    if (waits) { caller.waiting++; if (!caller.busy) caller.tag.textContent = 'esperando'; }
+    const free = () => {
+      n.busy = false;
+      if (waits) { caller.waiting--; if (!caller.waiting && !caller.busy && caller.alive) caller.tag.textContent = 'pronta'; }
+      refreshLists();
+    };
+    refreshLists();
+    await walk(edge, false, caller.a, false);
+    if (!n.alive) return free();
+    n.g.classList.add('working'); n.tag.textContent = 'trabalhando';
+    log(a, 'in', `Chamado por ${caller.a.name} na ${m.name}: ${s.task}.`);
+    await wait(500);
+    if (!n.alive) return free();
+    say(n, 'think', s.think); log(a, 'think', s.think);
+    await wait(1900);
+    while (a.paused && n.alive) { n.g.classList.add('paused'); n.tag.textContent = 'pausado'; await wait(150); }
+    if (!n.alive) return free();
+    n.g.classList.remove('paused'); n.tag.textContent = 'trabalhando';
+    for (const msg of a.inbox) msg.status = 'entregue às ' + clock();
+    const got = a.inbox.splice(0);
+    if (got.length) {
+      const heard = 'Mensagem do humano: "' + got.map(x => x.text).join(' / ') + '". Ajusto o trabalho.';
+      say(n, 'think', heard); log(a, 'think', heard);
+      await wait(2200);
+      if (!n.alive) return free();
+    }
+    if (s.wants && !a.skills.includes(s.wants) && !a.wants) {
+      a.wants = s.wants;
+      log(a, 'sys', `Pediu para aprender a skill ${s.wants}. Você decide na ficha.`);
+      n.actEl.textContent = 'quer aprender: ' + s.wants;
+    }
+    say(n, 'tool', s.tool); log(a, 'tool', s.tool);
+    await wait(1500);
+    if (!n.alive) return free();
+    const art = { id: ++artSeq, name: s.art[0], kind: s.art[1], text: s.art[2] + (got.length ? '\nAjustado a pedido do humano.' : ''), by: a, mode: m.name, time: clock() };
+    log(a, 'out', `Entregou ${art.name} para ${caller.a.name}.`);
+    hush(n);
+    n.g.classList.remove('working'); n.tag.textContent = 'entregando';
+    if (edges.includes(edge)) await walk(edge, true, a, true);
+    arts.push(art);
+    if (n.alive) { n.roleEl.textContent = 'entregou ' + clip(art.name, 17); n.tag.textContent = 'pronta'; }
+    free();
+  }
+  function invokeNow(a, about) {
+    invoke(a, at, {
+      task: about ? 'trabalhar em ' + about.name : 'pedido direto seu',
+      think: about ? `Leio ${about.name} com o olhar de ${a.name}.` : 'Você me chamou. Vejo o que este modo precisa agora.',
+      tool: about ? 'Read ' + about.name : 'Read GLOSSARY.md',
+      art: [about ? `${a.name}: notas sobre ${about.name}` : `${a.name}: resposta ao seu pedido`, 'notas', about ? `Lido: ${about.name}\n2 pontos anotados para a próxima etapa.` : 'Resposta ao pedido direto.\nNada pendente.']
+    }, 'orchestrator');
+  }
+  async function playExample() {
+    if (running) return;
+    running = true; $('play').disabled = true;
+    const m = at;
+    for (const group of EXAMPLE[m.id]) await Promise.all(group.map(s => invoke(byId[s.a], m, s, (CALLERS[m.id] || {})[s.a] || 'orchestrator')));
+    running = false; $('play').disabled = false;
+  }
+  function renderSkills(a) {
+    const list = $('sh-skills'), box = $('sh-want');
+    list.textContent = '';
+    if (!a.skills.length) list.append(h('li', { className: 'none', textContent: 'nenhuma ainda' }));
+    for (const sk of a.skills) {
+      const rm = h('button', { type: 'button', className: 'btn', textContent: '×', ariaLabel: 'Tirar a skill ' + sk });
+      rm.addEventListener('click', () => { a.skills = a.skills.filter(x => x !== sk); log(a, 'sys', `Skill ${sk} retirada por você.`); renderSkills(a); });
+      list.append(h('li', null, sk, rm));
+    }
+    box.textContent = '';
+    box.hidden = !a.wants;
+    if (!a.wants) return;
+    const settle = ok => {
+      const sk = a.wants;
+      a.wants = null;
+      if (ok) a.skills.push(sk);
+      log(a, 'sys', ok ? `Você deixou aprender ${sk}. Vale na próxima vez que for chamado.` : `Você recusou a skill ${sk}.`);
+      for (const n of insts) if (n.a === a) n.actEl.textContent = 'ver pensamento · falar';
+      renderSkills(a);
+    };
+    const yes = h('button', { type: 'button', className: 'btn solid', textContent: 'Deixar aprender' }), no = h('button', { type: 'button', className: 'btn line', textContent: 'Recusar' });
+    yes.addEventListener('click', () => settle(true));
+    no.addEventListener('click', () => settle(false));
+    box.append(h('div', { textContent: `${a.name} pediu para aprender a skill ${a.wants}.` }), h('div', { className: 'controls' }, yes, no));
+  }
+
+  /* ---------- modes ---------- */
+  function setMode(m) {
+    at = m;
+    for (const k in MODES) { const b = $('m-' + k); b.setAttribute('aria-selected', String(MODES[k] === m)); b.classList.toggle('out', !MODES[k].on); }
+    $('sh-invoke').textContent = 'Invocar na ' + m.name;
+    pickEdge(null);
+    layout(); refreshLists();
+    if (mode === 'mode') renderMode();
+    if (!touched) fit();
+  }
+  $('m-idea').addEventListener('click', () => setMode(MODES.idea));
+  $('m-build').addEventListener('click', () => setMode(MODES.build));
+  $('m-prompt').addEventListener('click', () => (mode === 'mode' ? closeSheet() : openSheet('mode')));
+
+  /* ---------- the drawer ---------- */
+  function refreshLists() {
+    const la = $('list-agents'), lr = $('list-arts');
+    la.textContent = '';
+    for (const n of insts) n.g.classList.toggle('is-off', !!n.a.off);
+    const first = AGENTS.filter(a => at.suggest.includes(a.id)), rest = AGENTS.filter(a => !at.suggest.includes(a.id));
+    for (const [title, group] of [['Sugeridas para a ' + at.name, first], ['Outras', rest]]) {
+      la.append(h('li', null, h('h3', { textContent: title })));
+      for (const a of group) {
+        const busy = insts.filter(n => n.a === a && (n.busy || !n.resident)).length;
+        const go = h('button', { type: 'button', className: 'btn line', textContent: 'Invocar', disabled: a.off || !at.on });
+        go.addEventListener('click', ev => { ev.stopPropagation(); invokeNow(a); });
+        const state = h('span', { className: busy ? 'busy' : '', textContent: a.off ? 'desligado' : a.paused ? 'pausado' : busy ? (busy > 1 ? busy + ' trabalhando' : 'trabalhando') : a.role });
+        const li = h('li', { className: 'row', tabIndex: 0 }, avatar(a), h('div', { className: 'txt' }, h('b', { textContent: a.name }), state), go);
+        li.style.setProperty('--c', `var(--a${a.c})`);
+        li.setAttribute('role', 'button');
+        li.setAttribute('aria-label', `${a.name}. Ver o que pensou e mandar mensagem.`);
+        li.addEventListener('click', () => openSheet('agent', a));
+        li.addEventListener('keydown', ev => { if (ev.target === li && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openSheet('agent', a); } });
+        for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) { li.addEventListener(on, () => point(a)); li.addEventListener(off, () => point(selected)); }
+        la.append(li);
+      }
+    }
+    lr.textContent = '';
+    $('art-count').textContent = arts.length;
+    if (!arts.length) lr.append(h('li', { className: 'empty', textContent: 'Nenhum artefato ainda. Cada formiga que termina deixa um aqui.' }));
+    for (const art of arts.slice().reverse()) {
+      const li = h('li', { className: 'row', tabIndex: 0 }, h('span', { className: 'kind', textContent: art.kind }),
+        h('div', { className: 'txt' }, h('b', { textContent: art.name }), h('span', { textContent: `${art.by.name} · ${art.mode} · ${art.time}` })));
+      li.setAttribute('role', 'button');
+      li.addEventListener('click', () => openSheet('art', art));
+      li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openSheet('art', art); } });
+      lr.append(li);
+    }
+    if (mode === 'agent') renderAgent();
+  }
+  function showTab(which) {
+    for (const t of ['agents', 'arts']) { $('tab-' + t).setAttribute('aria-selected', String(t === which)); $('pane-' + t).hidden = t !== which; }
+  }
+  $('tab-agents').addEventListener('click', () => showTab('agents'));
+  $('tab-arts').addEventListener('click', () => showTab('arts'));
+  function setDrawer(open) {
+    document.body.classList.toggle('drawer-off', !open);
+    $('burger').setAttribute('aria-expanded', String(open));
+    if (!touched) fit();
+  }
+  $('burger').addEventListener('click', () => setDrawer(document.body.classList.contains('drawer-off')));
+
+  /* ---------- the sheet: an agent, an artefact, or the mode ---------- */
+  const sheet = $('sheet'), KIND = { in: 'Entrada', think: 'Pensamento', tool: 'Ferramenta', out: 'Saída', you: 'Você', sys: 'Painel' };
+  function renderLog() {
+    const list = $('sh-log'), a = selected;
+    list.textContent = '';
+    if (!a.log.length) { list.append(h('li', { className: 'empty', textContent: 'Nada ainda. Aparece aqui quando esta formiga for invocada.' })); return; }
+    for (const entry of a.log) {
+      const li = h('li', { className: entry.kind },
+        h('div', { className: 'k' }, h('span', { textContent: KIND[entry.kind] }), h('time', { textContent: entry.time })),
+        h('div', { className: 'text', textContent: entry.text }));
+      if (entry.status) li.append(h('div', { className: 'status', textContent: entry.status }));
+      list.append(li);
+    }
+    list.scrollTop = list.scrollHeight;
+  }
+  function renderAgent() {
+    const a = selected, busy = insts.filter(n => n.a === a && (n.busy || !n.resident)).length, face = $('sh-face');
+    sheet.style.setProperty('--c', `var(--a${a.c})`);
+    if (face.__for !== a) { face.textContent = ''; drawAnt(mk('g', null, face), a); face.__for = a; }
+    face.setAttribute('class', a.off ? 'is-off' : '');
+    $('sh-name').textContent = a.name;
+    $('sh-role').textContent = a.role;
+    $('sh-to').textContent = a.name;
+    $('sh-on').checked = !a.off;
+    $('sh-on-label').textContent = a.off ? 'Desligado' : 'Ligado';
+    $('sh-pause').textContent = a.paused ? 'Retomar' : 'Pausar';
+    $('sh-pause').setAttribute('aria-pressed', String(a.paused));
+    $('sh-model').value = a.model;
+    $('sh-invoke').disabled = a.off || !at.on;
+    $('sh-takeout').disabled = !nodeOf(at, a);
+    renderSkills(a);
+    $('sh-state').textContent = a.off ? 'Desligado: ninguém consegue invocá-lo, nem o orquestrador.'
+      : a.paused ? 'Pausado: para antes da próxima ferramenta e espera você.'
+      : busy ? (busy > 1 ? `${busy} cópias trabalhando agora.` : 'Trabalhando agora.')
+      : 'Não existe agora. Só aparece quando alguém o invoca.';
+  }
+  /* ---------- viewers: a Mermaid flowchart, an HTML page, a diff, or plain text ---------- */
+  const OPEN = { '([': '])', '[[': ']]', '((': '))', '[': ']', '(': ')', '{': '}' };
+  function parseFlow(src) {
+    const lines = src.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('%%'));
+    if (!/^(flowchart|graph)\b/i.test(lines.shift() || '')) return null;
+    const nodes = new Map(), edges = [];
+    for (const line of lines) {
+      if (/^(subgraph|end|classDef|class|style|linkStyle|direction)\b/.test(line)) continue;
+      let rest = line.replace(/;$/, ''), prev = null, label = null;
+      while (rest) {
+        const m = /^([A-Za-z0-9_]+)\s*/.exec(rest);
+        if (!m) break;
+        rest = rest.slice(m[0].length);
+        const node = nodes.get(m[1]) || { id: m[1], text: m[1], shape: 'rect' };
+        nodes.set(m[1], node);
+        for (const o of ['([', '[[', '((', '[', '(', '{']) {
+          if (!rest.startsWith(o)) continue;
+          const end = rest.indexOf(OPEN[o], o.length);
+          if (end < 0) break;
+          node.text = rest.slice(o.length, end).trim().replace(/^"|"$/g, '');
+          node.shape = o === '{' ? 'diamond' : o === '[' || o === '[[' ? 'rect' : 'round';
+          rest = rest.slice(end + OPEN[o].length);
+          break;
+        }
+        if (prev) edges.push({ from: prev, to: node.id, label });
+        const link = /^\s*(-->|---|-\.->|==>)\s*(?:\|([^|]*)\|)?\s*/.exec(rest);
+        if (!link) break;
+        rest = rest.slice(link[0].length); prev = node.id; label = link[2] ? link[2].trim() : null;
+      }
+    }
+    return nodes.size ? { nodes: [...nodes.values()], edges } : null;
+  }
+  function drawFlow({ nodes, edges }) {
+    const byKey = {}, rank = {}, seen = {}, back = new Set(), rows = [], s = mk('svg', { role: 'img', 'aria-label': 'Fluxograma' });
+    nodes.forEach(n => { byKey[n.id] = n; rank[n.id] = 0; n.h = n.shape === 'diamond' ? 56 : 38; n.w = Math.max(84, Math.min(n.text.length, 34) * 6.9 + 30) * (n.shape === 'diamond' ? 1.35 : 1); });
+    // An edge that returns to a node still being walked is a loop back: it does not push anything down a row.
+    const dfs = id => { seen[id] = 1; for (const e of edges) if (e.from === id) { if (seen[e.to] === 1) back.add(e); else if (!seen[e.to]) dfs(e.to); } seen[id] = 2; };
+    nodes.forEach(n => { if (!seen[n.id]) dfs(n.id); });
+    for (let pass = 0; pass < nodes.length; pass++) for (const e of edges) if (!back.has(e) && rank[e.to] < rank[e.from] + 1) rank[e.to] = rank[e.from] + 1;
+    nodes.forEach(n => { (rows[rank[n.id]] = rows[rank[n.id]] || []).push(n); });
+    const widths = rows.map(r => r.reduce((sum, n) => sum + n.w, 0) + (r.length - 1) * 26), W = Math.max(...widths);
+    rows.forEach((r, i) => { let x = (W - widths[i]) / 2; for (const n of r) { n.x = x + n.w / 2; n.y = i * 92 + 34; x += n.w + 26; } });
+    s.setAttribute('viewBox', `-74 -6 ${W + 148} ${rows.length * 92 - 14}`);
+    const marker = mk('marker', { id: 'f-arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto' }, mk('defs', null, s));
+    mk('path', { class: 'f-head', d: 'M0 .6L8 4L0 7.4Z' }, marker);
+    for (const e of edges) {
+      const a = byKey[e.from], b = byKey[e.to];
+      let d, lx, ly;
+      if (rank[e.to] <= rank[e.from]) {   // back up the chart: swing round the left side
+        const x0 = a.x - a.w / 2, x1 = b.x - b.w / 2, out = Math.min(x0, x1) - 52;
+        d = `M${x0} ${a.y}C${out} ${a.y} ${out} ${b.y} ${x1} ${b.y}`; lx = out + 14; ly = (a.y + b.y) / 2;
+      } else {
+        const y0 = a.y + a.h / 2, y1 = b.y - b.h / 2, k = (y1 - y0) / 2;
+        d = `M${a.x} ${y0}C${a.x} ${y0 + k} ${b.x} ${y1 - k} ${b.x} ${y1}`; lx = (a.x + b.x) / 2; ly = (y0 + y1) / 2;
+      }
+      mk('path', { class: 'f-edge', d, 'marker-end': 'url(#f-arrow)' }, s);
+      if (e.label) {
+        const w = e.label.length * 6.4 + 12;
+        mk('rect', { class: 'f-label-bg', x: lx - w / 2, y: ly - 9, width: w, height: 18, rx: 6 }, s);
+        mk('text', { class: 'f-label', x: lx, y: ly + 4 }, s).textContent = e.label;
+      }
+    }
+    for (const n of nodes) {
+      if (n.shape === 'diamond') mk('path', { class: 'f-node', d: `M${n.x} ${n.y - n.h / 2}L${n.x + n.w / 2} ${n.y}L${n.x} ${n.y + n.h / 2}L${n.x - n.w / 2} ${n.y}Z` }, s);
+      else mk('rect', { class: 'f-node', x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: n.shape === 'round' ? n.h / 2 : 8 }, s);
+      mk('text', { class: 'f-text', x: n.x, y: n.y + 4 }, s).textContent = clip(n.text, 34);
+    }
+    return s;
+  }
+  let artTab = 'view';
+  function renderArt() {
+    const art = pickedArt, pickAgent = $('ar-agent'), keep = pickAgent.value, viewer = $('ar-view'), note = $('ar-note'), code = artTab === 'code';
+    $('ar-name').textContent = art.name;
+    $('ar-meta').textContent = `${art.kind} · por ${art.by.name} · ${art.mode} · ${art.time}`;
+    $('ar-text').textContent = art.text;
+    viewer.textContent = ''; note.hidden = true;
+    const flow = art.kind === 'mermaid' ? parseFlow(art.text) : null;
+    if (flow) viewer.append(drawFlow(flow));
+    else if (art.kind === 'html') {
+      const frame = h('iframe', { title: 'Prévia de ' + art.name });
+      frame.setAttribute('sandbox', '');
+      frame.srcdoc = art.text;
+      viewer.append(frame);
+      note.hidden = false; note.textContent = 'Página renderizada isolada, sem scripts.';
+    } else if (art.kind === 'diff') {
+      const pre = h('pre');
+      for (const line of art.text.split('\n')) pre.append(h('span', { className: line.startsWith('@@') ? 'hunk' : line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : '', textContent: line + '\n' }));
+      viewer.append(pre);
+    } else {
+      viewer.append(h('pre', { textContent: art.text }));
+      if (art.kind === 'mermaid') { note.hidden = false; note.textContent = 'Este visualizador desenha fluxogramas Mermaid. Outros tipos de diagrama aparecem como código.'; }
+    }
+    $('ar-tab-view').setAttribute('aria-selected', String(!code));
+    $('ar-tab-code').setAttribute('aria-selected', String(code));
+    viewer.hidden = code; $('ar-text').hidden = !code;
+    pickAgent.textContent = '';
+    for (const a of AGENTS) if (!a.off) pickAgent.append(h('option', { value: a.id, textContent: a.name }));
+    if (byId[keep] && !byId[keep].off) pickAgent.value = keep;
+    $('ar-invoke').disabled = !at.on;
+  }
+  function renderMode() {
+    sheet.style.removeProperty('--c');
+    $('mo-title').textContent = 'Modo ' + at.name;
+    $('mo-sub').textContent = at.id === 'idea' ? 'Opcional: nem toda tarefa precisa passar por aqui.' : 'Sempre entra.';
+    $('mo-on').checked = at.on;
+    $('mo-on').disabled = at.id !== 'idea';
+    $('mo-on-label').textContent = at.on ? 'Entra nesta tarefa' : 'Fora desta tarefa';
+    if (document.activeElement !== $('mo-prompt')) $('mo-prompt').value = at.prompt;
+  }
+  function openSheet(next, target) {
+    selected = next === 'agent' ? target : null;
+    pickedArt = next === 'art' ? target : null;
+    const was = sheet.hidden;
+    mode = next;
+    sheet.hidden = false;
+    document.body.classList.add('sheet-open');
+    document.body.classList.toggle('sheet-wide', next === 'art');
+    if (!wide()) setDrawer(false);
+    for (const m of ['agent', 'art', 'mode']) $('mode-' + m).hidden = m !== next;
+    if (next === 'agent') { renderAgent(); renderLog(); } else if (next === 'art') renderArt(); else renderMode();
+    point(selected);
+    if (was && !touched) fit();
+    $({ agent: 'sh-name', art: 'ar-name', mode: 'mo-title' }[next]).focus();
+  }
+  function closeSheet() {
+    if (!mode) return;
+    selected = null; pickedArt = null; mode = null;
+    sheet.hidden = true;
+    document.body.classList.remove('sheet-open', 'sheet-wide');
+    point(null);
+    if (!touched) fit();
+  }
+  for (const b of sheet.querySelectorAll('[data-close]')) b.addEventListener('click', closeSheet);
+  $('sh-on').addEventListener('change', ev => {
+    const a = selected;
+    if (!a) return;
+    a.off = !ev.target.checked;
+    log(a, 'sys', a.off ? 'Desligado por você.' : 'Ligado por você.');
+    refreshLists();
+  });
+  $('sh-pause').addEventListener('click', () => {
+    const a = selected;
+    if (!a) return;
+    a.paused = !a.paused;
+    log(a, 'sys', a.paused ? 'Pausado por você. Ele espera antes da próxima ferramenta.' : 'Retomado por você.');
+    refreshLists();
+  });
+  $('sh-model').addEventListener('change', ev => {
+    const a = selected;
+    if (!a) return;
+    a.model = ev.target.value;
+    log(a, 'sys', 'Modelo trocado para ' + a.model + '. Vale na próxima vez que ele for invocado.');
+  });
+  $('sh-invoke').addEventListener('click', () => { if (selected) invokeNow(selected); });
+  $('sh-takeout').addEventListener('click', () => { const n = selected && nodeOf(at, selected); if (n) { takeOut(n); renderAgent(); } });
+  $('sh-skill-add').addEventListener('click', () => {
+    const a = selected, box = $('sh-skill'), name = box.value.trim();
+    if (!a || !name || a.skills.includes(name)) return;
+    a.skills.push(name);
+    log(a, 'sys', `Você ensinou a skill ${name}. Vale na próxima vez que for chamado.`);
+    box.value = '';
+    renderSkills(a);
+  });
+  $('m-flow').addEventListener('click', () => { openSheet('art', at.flow); showTab('arts'); });
+  $('unlink').addEventListener('click', () => { if (pickedEdge) { removeEdge(pickedEdge); layout(); } });
+  $('sh-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const box = $('sh-msg'), text = box.value.trim();
+    if (!text || !selected) return;
+    selected.inbox.push(log(selected, 'you', text, { status: 'na fila: chega na próxima ferramenta que ele usar' }));
+    box.value = '';
+  });
+  $('sh-msg').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('sh-form').requestSubmit(); } });
+  $('ar-invoke').addEventListener('click', () => { const a = byId[$('ar-agent').value]; if (a && pickedArt) { invokeNow(a, pickedArt); showTab('agents'); } });
+  $('ar-tab-view').addEventListener('click', () => { artTab = 'view'; renderArt(); });
+  $('ar-tab-code').addEventListener('click', () => { artTab = 'code'; renderArt(); });
+  $('mo-on').addEventListener('change', ev => { at.on = ev.target.checked; setMode(at); });
+  $('mo-prompt').addEventListener('input', ev => { at.prompt = ev.target.value; });
+  $('bal').addEventListener('click', () => {
+    balloonsOn = !balloonsOn;
+    $('bal').textContent = balloonsOn ? 'Balões: ligados' : 'Balões: desligados';
+    $('bal').setAttribute('aria-pressed', String(balloonsOn));
+    if (!balloonsOn) insts.forEach(hush);
+  });
+  $('play').addEventListener('click', playExample);
+
+  /* ---------- pointer: pan, pinch, move an ant, pull a line from one ant to another ---------- */
+  const pointers = new Map(), ghost = mk('path', { class: 'ghost', visibility: 'hidden' }, world);
+  let drag = null;
+  const hitOf = target => { const node = target.closest && target.closest('.node'); return node && node.__inst ? node.__inst : null; };
+  const pick = target => { const n = hitOf(target); return n ? { inst: n } : null; };
+  function act(hit) { if (hit.inst.a.root) openSheet('mode'); else openSheet('agent', hit.inst.a); }
+  svg.addEventListener('pointerdown', ev => {
+    try { svg.setPointerCapture(ev.pointerId); } catch (err) { /* pointer already gone: carry on without capture */ }
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pointers.size === 2) {
+      const [p, q] = [...pointers.values()], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+      drag = { type: 'pinch', d0: Math.hypot(p.x - q.x, p.y - q.y) || 1, k0: view.k, wx: (mx - view.x) / view.k, wy: (my - view.y) / view.k };
+      touched = true;
+      return;
+    }
+    const base = { sx: ev.clientX, sy: ev.clientY, moved: false }, n = hitOf(ev.target);
+    if (n && ev.target.closest('.grab')) drag = Object.assign(base, { type: 'link', n });
+    else if (n) drag = Object.assign(base, { type: 'node', n, ox: n.x, oy: n.y });
+    else if (ev.target.__edge) drag = Object.assign(base, { type: 'edge', e: ev.target.__edge });
+    else drag = Object.assign(base, { type: 'pan', ox: view.x, oy: view.y });
+  });
+  svg.addEventListener('pointermove', ev => {
+    if (!pointers.has(ev.pointerId) || !drag) return;
+    pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (drag.type === 'pinch') {
+      if (pointers.size < 2) return;
+      const [p, q] = [...pointers.values()], mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+      view.k = clamp(drag.k0 * Math.hypot(p.x - q.x, p.y - q.y) / drag.d0, .2, 2.5);
+      view.x = mx - drag.wx * view.k; view.y = my - drag.wy * view.k;
+      apply();
+      return;
+    }
+    const dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    if (drag.type === 'pan') { touched = true; svg.classList.add('panning'); view.x = drag.ox + dx; view.y = drag.oy + dy; apply(); }
+    else if (drag.type === 'node') {   // ants snap to an 8-unit grid; their lines follow
+      drag.n.x = Math.round((drag.ox + dx / view.k) / 8) * 8;
+      drag.n.y = Math.round((drag.oy + dy / view.k) / 8) * 8;
+      layout();
+    } else if (drag.type === 'link') {
+      const n = drag.n, wx = (ev.clientX - view.x) / view.k, wy = (ev.clientY - view.y) / view.k;
+      ghost.setAttribute('visibility', 'visible');
+      ghost.setAttribute('d', `M${n.x} ${n.y + HH}L${wx.toFixed(1)} ${wy.toFixed(1)}`);
+    }
+  });
+  function release(ev) {
+    if (!pointers.has(ev.pointerId)) return;
+    pointers.delete(ev.pointerId);
+    svg.classList.remove('panning');
+    const d = drag, up = ev.type === 'pointerup';
+    drag = null;
+    if (!d) return;
+    if (d.type === 'link') {
+      ghost.setAttribute('visibility', 'hidden');
+      const el = up && d.moved ? document.elementFromPoint(ev.clientX, ev.clientY) : null, to = el && hitOf(el);
+      if (to && !to.a.root && addEdge(at, d.n, to)) layout();
+    } else if (d.type === 'node' && up && !d.moved) act({ inst: d.n });
+    else if (d.type === 'edge' && up && !d.moved) pickEdge(pickedEdge === d.e ? null : d.e);
+    else if (d.type === 'pan' && up && !d.moved) pickEdge(null);
+  }
+  svg.addEventListener('pointerup', release);
+  svg.addEventListener('pointercancel', release);
+  svg.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    touched = true;
+    const unit = ev.deltaMode ? 16 : 1;
+    if (ev.ctrlKey || ev.metaKey) zoomAt(ev.clientX, ev.clientY, view.k * Math.exp(-ev.deltaY * unit * .0022));
+    else { view.x -= ev.deltaX * unit; view.y -= ev.deltaY * unit; apply(); }
+  }, { passive: false });
+  addEventListener('pointermove', ev => { ptr = ev.target === svg || svg.contains(ev.target) ? { x: ev.clientX, y: ev.clientY } : { x: -9999, y: -9999 }; }, { passive: true });
+  document.addEventListener('pointerleave', () => { ptr = { x: -9999, y: -9999 }; });
+
+  addEventListener('keydown', ev => {
+    const el = ev.target.closest ? ev.target : null;
+    if (!el) return;
+    if (ev.key === 'Escape') { if (pickedEdge) pickEdge(null); else closeSheet(); return; }
+    if (el.closest('.panel') || el.closest('.float') || el.closest('.burger')) return;
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && pickedEdge) { ev.preventDefault(); removeEdge(pickedEdge); layout(); return; }
+    if (ev.key === 'Enter' || ev.key === ' ') { const hit = pick(el); if (hit) { ev.preventDefault(); act(hit); } return; }
+    const step = 48;
+    if (ev.key === 'ArrowLeft') view.x += step;
+    else if (ev.key === 'ArrowRight') view.x -= step;
+    else if (ev.key === 'ArrowUp') view.y += step;
+    else if (ev.key === 'ArrowDown') view.y -= step;
+    else if (ev.key === '+' || ev.key === '=') { zoomAt(...centre(), view.k * 1.2); return; }
+    else if (ev.key === '-') { zoomAt(...centre(), view.k / 1.2); return; }
+    else if (ev.key === '0') { touched = false; fit(); return; }
+    else return;
+    ev.preventDefault();
+    touched = true;
+    apply();
+  });
+  $('zin').addEventListener('click', () => zoomAt(...centre(), view.k * 1.2));
+  $('zout').addEventListener('click', () => zoomAt(...centre(), view.k / 1.2));
+  $('zlabel').addEventListener('click', () => zoomAt(...centre(), 1));
+  $('fit').addEventListener('click', () => { touched = false; fit(); });
+  addEventListener('resize', () => { sizeField(); if (!touched) fit(); });
+
+  function frame(now) {
+    stepTrails(now);
+    drawField();
+    requestAnimationFrame(frame);
+  }
+
+  // What is ready before anyone does anything: the flowchart of each mode, a few artefacts in every
+  // format the viewers handle, and each mode's team standing by on its board.
+  const seed = (name, kind, by, m, text) => { const art = { id: ++artSeq, name, kind, text, by: byId[by], mode: m.name, time: clock() }; arts.push(art); return art; };
+  MODES.idea.flow = seed('fluxo-idealizacao.mmd', 'mermaid', 'architect', MODES.idea,
+    'flowchart TD\n  A([Seu pedido]) --> B[Interrogador pergunta]\n  B --> C{Ficou ambíguo?}\n  C -->|sim| B\n  C -->|não| D[Spec]\n  D --> E[Crítico dá os vereditos]\n  D --> F[Arquiteto decide a estrutura]\n  E --> G[Guardião registra]\n  F --> G\n  G --> H([Você aprova])');
+  MODES.build.flow = seed('fluxo-construcao.mmd', 'mermaid', 'builder', MODES.build,
+    'flowchart TD\n  A([Spec aprovada]) --> B[Contrato da API]\n  B --> C[Teste que falha]\n  C --> D[Rota POST /sessions]\n  C --> E[Tela de login]\n  D --> F{Testes passam?}\n  E --> F\n  F -->|não| C\n  F -->|sim| G[Revisor confere segurança]\n  G --> H[Guardião escreve o relatório]\n  H --> I([Você aprova a entrega])');
+  seed('estrutura-contas.txt', 'tree', 'architect', MODES.idea,
+    'src/accounts/\n├── sessions.ts        # cria e encerra sessões\n├── magic-link.ts      # gera e confere o link\n└── sessions.test.ts   # 6 testes\nsrc/app/login/\n└── page.tsx           # tela de login');
+  seed('sessions.diff', 'diff', 'builder', MODES.build,
+    '@@ src/accounts/sessions.ts @@\n export async function createSession(email) {\n-  return send(email)\n+  if (await tooMany(email)) throw new TooManyAttempts()\n+  return send(email)\n }');
+  seed('previa-login.html', 'html', 'designer', MODES.build,
+    '<!doctype html><meta charset="utf-8"><style>body{font:15px system-ui;margin:0;display:grid;place-items:center;height:100vh;background:#f4f5f2;color:#1c211e}form{display:grid;gap:10px;width:260px;padding:22px;background:#fff;border:1px solid #dadfd7;border-radius:14px}h1{font-size:18px;margin:0}input,button{font:inherit;padding:9px 11px;border-radius:9px;border:1px solid #c9d0c7}input{width:100%;box-sizing:border-box}button{background:#1c211e;color:#fff;border:0;font-weight:700}small{color:#5b665f}</style><form><h1>Entrar</h1><label>E-mail<br><input type="email" placeholder="voce@exemplo.com"></label><button type="button">Enviar link mágico</button><small>O link vale por 15 minutos.</small></form>');
+  for (const k in MODES) {
+    const m = MODES[k];
+    for (const id in m.nodes) spawn(byId[id], m, ...m.nodes[id]);
+    for (const [from, to] of m.links) addEdge(m, nodeOf(m, byId[from]), nodeOf(m, byId[to]));
+  }
+
+  sizeField();
+  point(null);
+  shown.set(want);
+  if (!wide()) document.body.classList.add('drawer-off');
+  $('burger').setAttribute('aria-expanded', String(wide()));
+  setMode(MODES.idea);
+  fit();
+  requestAnimationFrame(frame);
+})();
+</script>

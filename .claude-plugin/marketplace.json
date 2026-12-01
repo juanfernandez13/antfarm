@@ -1,0 +1,13 @@
+{
+  "name": "antfarm",
+  "description": "Antfarm: a team of Claude Code subagents with a local panel.",
+  "owner": { "name": "juanfernandez13" },
+  "plugins": [
+    {
+      "name": "antfarm",
+      "source": "./",
+      "description": "Provides /antfarm:init, which installs the team, the hooks and the panel into the current project.",
+      "version": "0.0.0"
+    }
+  ]
+}

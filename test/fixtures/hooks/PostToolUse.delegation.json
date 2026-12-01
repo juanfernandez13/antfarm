@@ -1,0 +1,26 @@
+{
+  "session_id": "<SESSION_ID>",
+  "transcript_path": "<HOME>\\.claude\\projects\\<PROJECT_SLUG>\\<SESSION_ID>.jsonl",
+  "cwd": "<PROJECT>",
+  "prompt_id": "<PROMPT_ID>",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+    "description": "Analyze what src/math.js does",
+    "prompt": "Read src/math.js and explain concisely what this file does and what its purpose is in one sentence.",
+    "subagent_type": "critic"
+  },
+  "tool_response": {
+    "isAsync": true,
+    "status": "async_launched",
+    "agentId": "<AGENT_ID>",
+    "description": "Analyze what src/math.js does",
+    "resolvedModel": "claude-haiku-4-5-20251001",
+    "prompt": "Read src/math.js and explain concisely what this file does and what its purpose is in one sentence.",
+    "outputFile": "<TEMP>\\<PROJECT_SLUG>\\<SESSION_ID>\\tasks\\<AGENT_ID>.output",
+    "canReadOutputFile": true
+  },
+  "tool_use_id": "<TOOL_USE_ID>",
+  "duration_ms": 9
+}

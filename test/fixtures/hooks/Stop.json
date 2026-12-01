@@ -1,0 +1,27 @@
+{
+  "session_id": "<SESSION_ID>",
+  "transcript_path": "<HOME>\\.claude\\projects\\<PROJECT_SLUG>\\<SESSION_ID>.jsonl",
+  "cwd": "<PROJECT>",
+  "prompt_id": "<PROMPT_ID>",
+  "permission_mode": "default",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "Both agents are running in the background. I'll summarize the results once they complete.",
+  "background_tasks": [
+    {
+      "id": "<AGENT_ID>",
+      "type": "subagent",
+      "status": "running",
+      "description": "Analyze what src/math.js does",
+      "agent_type": "critic"
+    },
+    {
+      "id": "<AGENT_ID_2>",
+      "type": "subagent",
+      "status": "running",
+      "description": "Analyze what src/index.js does",
+      "agent_type": "critic"
+    }
+  ],
+  "session_crons": []
+}

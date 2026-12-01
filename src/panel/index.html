@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="antfarm-token" content="__PANEL_TOKEN__">
+<title>Antfarm</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<svg id="canvas" role="group" aria-label="Fluxograma do time de agentes, de cima para baixo. Arraste o fundo para mover e use Ctrl com rolagem para zoom.">
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle class="dot" cx="1.2" cy="1.2" r="1.2"></circle>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="arrowhead" d="M0 .6L8 4L0 7.4Z"></path>
+    </marker>
+  </defs>
+  <rect id="grid" width="100%" height="100%" fill="url(#dots)"></rect>
+  <g id="world">
+    <g id="lanes"></g>
+    <g id="edges"></g>
+    <g id="trails"></g>
+    <g id="nodes"></g>
+  </g>
+</svg>
+
+<header class="top">
+  <p class="status-bar" aria-live="polite">
+    <span class="brand">Antfarm</span>
+    <span class="badge" id="badge">Demonstração</span>
+    <span class="divider" aria-hidden="true"></span>
+    <span class="meta">
+      <strong id="task">Tarefa grande</strong>
+      <select id="session-select" aria-label="Sessão acompanhada" hidden></select>
+    </span>
+    <span class="divider" aria-hidden="true"></span>
+    <span class="meta">Fase <strong id="phase">Triagem</strong></span>
+  </p>
+  <section class="recent" id="recent" aria-labelledby="recent-title" hidden>
+    <h2 id="recent-title">Nenhuma sessão acompanhada. Sessões recentes:</h2>
+    <ul id="recent-list"></ul>
+  </section>
+  <section class="banner" id="banner" role="region" aria-labelledby="bn-title" hidden>
+    <span class="kicker" id="bn-kicker">Portão</span>
+    <h2 id="bn-title"></h2>
+    <p id="bn-text"></p>
+    <label for="bn-note" id="bn-note-label">Notas (opcional)</label>
+    <textarea id="bn-note" rows="2"></textarea>
+    <p class="err" id="bn-err" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" class="btn line" id="bn-changes">Pedir ajustes</button>
+      <button type="button" class="btn approve" id="bn-approve">Aprovar</button>
+      <button type="button" class="btn approve" id="bn-answer" hidden>Responder</button>
+    </div>
+  </section>
+  <p class="hint">Role para descer pelo fluxo, arraste o fundo para mover, Ctrl + rolagem para zoom. Clique num agente para ver o que ele pensou e falar com ele.</p>
+</header>
+
+<aside class="sheet" id="sheet" aria-labelledby="sh-name" hidden>
+  <div class="sheet-head">
+    <svg id="sh-face" viewBox="-36 -46 72 84" aria-hidden="true"></svg>
+    <div class="who">
+      <h2 id="sh-name" tabindex="-1"></h2>
+      <p class="sub" id="sh-role"></p>
+    </div>
+    <button type="button" class="btn" id="sh-close" aria-label="Fechar a ficha">Fechar</button>
+  </div>
+  <p class="demo-note" id="sh-demo">Dados simulados. O painel ainda não está ligado a uma sessão real do Claude Code.</p>
+  <div class="controls" id="sh-controls">
+    <label><input type="checkbox" class="toggle" id="sh-on" role="switch"> <span id="sh-on-label">Ligado</span></label>
+    <button type="button" class="btn line" id="sh-pause" aria-pressed="false">Pausar</button>
+    <label>Modelo
+      <select id="sh-model"><option>haiku</option><option>sonnet</option><option>opus</option></select>
+    </label>
+  </div>
+  <p class="sub" id="sh-state" aria-live="polite"></p>
+  <p class="ctx" id="sh-ctx"></p>
+  <h3>Trilha</h3>
+  <ol class="log" id="sh-log"></ol>
+  <form id="sh-form">
+    <label for="sh-msg">Mensagem para <span id="sh-to"></span></label>
+    <textarea id="sh-msg" rows="2" placeholder="Chega na próxima ferramenta que ele usar"></textarea>
+    <button type="submit" class="btn send">Enviar</button>
+  </form>
+</aside>
+
+<nav class="bar" aria-label="Controles da tela">
+  <button type="button" id="play" aria-pressed="true">Pausar fluxo</button>
+  <span class="sep" id="play-sep" aria-hidden="true"></span>
+  <button type="button" id="zout" aria-label="Diminuir zoom">−</button>
+  <button type="button" id="zlabel" aria-label="Voltar o zoom para 100%">100%</button>
+  <button type="button" id="zin" aria-label="Aumentar zoom">+</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" id="fit">Enquadrar</button>
+</nav>
+
+<script src="model.js"></script>
+<script src="demo.js"></script>
+<script src="live.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

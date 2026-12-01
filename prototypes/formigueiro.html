@@ -1,0 +1,649 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Formigueiro Antfarm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Nunito:wght@500;700&display=swap">
+<style>
+/* Layout: a full-bleed ant farm seen through glass. Sky strip on top, soil in cross-section below,
+   chambers joined by tunnels, and one small floating card with the controls. */
+:root {
+  --sky-1: #BDE3F4; --sky-2: #EEF7EA;
+  --sun: #FFC94A; --sun-halo: rgba(255, 201, 74, .32);
+  --cloud: #FFFFFF; --star: rgba(255, 255, 255, 0);
+  --grass-1: #74AD4E; --grass-2: #4F8B38; --flower: #F2708F;
+  --soil-1: #E3C08C; --soil-2: #D6AD75; --soil-3: #C99B61; --soil-4: #BC8B53;
+  --pebble: #A67A49; --pebble-light: #F0D9AE; --root: #9A7244;
+  --tunnel: #FCF2DA; --tunnel-edge: #8A6038; --tunnel-lit: #FFFFFF;
+  --ink: #33241A; --ink-soft: #5C4532;
+  --ant: #33241A; --ant-eye: #FFFFFF; --ant-pupil: #1B120C; --ant-smile: #FFFFFF;
+  --scarf-1: #E4572E; --scarf-2: #2E86AB; --scarf-3: #E0A100; --scarf-4: #8E5572;
+  --scarf-5: #3BA36B; --scarf-6: #F18F01; --scarf-7: #5C6BC0;
+  --crumb: #F29B38; --crumb-edge: #A85A18;
+  --accent: #2C7548; --on-accent: #FFFFFF;
+  --card: rgba(255, 252, 244, .93); --card-border: #D8C097;
+  --bubble: #FFFFFF; --bubble-ink: #33241A;
+  --glare: rgba(255, 255, 255, .30); --streak: rgba(255, 255, 255, .10);
+  --font-display: "Baloo 2", "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  --font-body: "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sky-1: #0E1A33; --sky-2: #2A3A55;
+    --sun: #F3EBD0; --sun-halo: rgba(243, 235, 208, .16);
+    --cloud: #3B4B68; --star: rgba(255, 255, 255, .85);
+    --grass-1: #3F6E3B; --grass-2: #2B5230; --flower: #E58AA2;
+    --soil-1: #3B2D23; --soil-2: #34271E; --soil-3: #2D211A; --soil-4: #261B15;
+    --pebble: #4D3B2D; --pebble-light: #5C4838; --root: #5A4532;
+    --tunnel: #5C4736; --tunnel-edge: #18110C; --tunnel-lit: #78593F;
+    --ink: #F6EAD4; --ink-soft: #D6C2A5;
+    --ant: #FFD27A; --ant-eye: #FFFFFF; --ant-pupil: #2A1C10; --ant-smile: #5A3410;
+    --crumb: #FFB454; --crumb-edge: #8A4B12;
+    --accent: #8FD19E; --on-accent: #10301C;
+    --card: rgba(38, 29, 23, .93); --card-border: #5C4736;
+    --bubble: #F6EAD4; --bubble-ink: #2A1C10;
+    --glare: rgba(190, 210, 255, .14); --streak: rgba(255, 255, 255, .04);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --sky-1: #0E1A33; --sky-2: #2A3A55;
+  --sun: #F3EBD0; --sun-halo: rgba(243, 235, 208, .16);
+  --cloud: #3B4B68; --star: rgba(255, 255, 255, .85);
+  --grass-1: #3F6E3B; --grass-2: #2B5230; --flower: #E58AA2;
+  --soil-1: #3B2D23; --soil-2: #34271E; --soil-3: #2D211A; --soil-4: #261B15;
+  --pebble: #4D3B2D; --pebble-light: #5C4838; --root: #5A4532;
+  --tunnel: #5C4736; --tunnel-edge: #18110C; --tunnel-lit: #78593F;
+  --ink: #F6EAD4; --ink-soft: #D6C2A5;
+  --ant: #FFD27A; --ant-eye: #FFFFFF; --ant-pupil: #2A1C10; --ant-smile: #5A3410;
+  --crumb: #FFB454; --crumb-edge: #8A4B12;
+  --accent: #8FD19E; --on-accent: #10301C;
+  --card: rgba(38, 29, 23, .93); --card-border: #5C4736;
+  --bubble: #F6EAD4; --bubble-ink: #2A1C10;
+  --glare: rgba(190, 210, 255, .14); --streak: rgba(255, 255, 255, .04);
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--soil-3);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-x: hidden;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- scene ---------- */
+.scene { position: fixed; inset: 0; overflow: hidden; cursor: pointer; }
+#farm { display: block; width: 100%; height: 100%; }
+.glass {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(340px circle at var(--mx, 72%) var(--my, 24%), var(--glare), transparent 70%),
+    linear-gradient(115deg, transparent 0 38%, var(--streak) 38% 43%, transparent 43% 47%, var(--streak) 47% 49%, transparent 49%);
+}
+
+.star { fill: var(--star); animation: twinkle 3s ease-in-out infinite alternate; }
+.halo { fill: var(--sun-halo); }
+.sun { fill: var(--sun); }
+.cloud { animation: drift 60s ease-in-out infinite alternate; }
+.cloud ellipse { fill: var(--cloud); opacity: .92; }
+@keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+@keyframes drift { from { transform: translateX(-34px); } to { transform: translateX(44px); } }
+
+.soil-1 { fill: var(--soil-1); } .soil-2 { fill: var(--soil-2); }
+.soil-3 { fill: var(--soil-3); } .soil-4 { fill: var(--soil-4); }
+.pebble { fill: var(--pebble); opacity: .7; }
+.pebble.light { fill: var(--pebble-light); opacity: .6; }
+.root { fill: none; stroke: var(--root); stroke-width: 2.4; stroke-linecap: round; opacity: .8; }
+.turf { fill: none; stroke: var(--grass-2); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.blade { fill: none; stroke: var(--grass-1); stroke-width: 2.4; stroke-linecap: round; }
+.blade.dark { stroke: var(--grass-2); }
+.petal { fill: var(--flower); }
+.pollen { fill: var(--sun); }
+.hole { fill: var(--tunnel-edge); }
+
+.t-edge path { fill: none; stroke: var(--tunnel-edge); stroke-width: 34; stroke-linecap: round; }
+.t-edge ellipse, .t-edge circle { fill: var(--tunnel-edge); }
+.t-fill path { fill: none; stroke: var(--tunnel); stroke-width: 26; stroke-linecap: round; }
+.t-fill .joint { fill: var(--tunnel); }
+
+.chamber ellipse { fill: var(--tunnel); stroke: transparent; stroke-width: 4; transition: fill .2s; }
+.chamber:hover ellipse { fill: var(--tunnel-lit); }
+.chamber:focus { outline: none; }
+.chamber:focus-visible ellipse { stroke: var(--accent); fill: var(--tunnel-lit); }
+.label {
+  font-family: var(--font-display); font-weight: 700; fill: var(--ink);
+  text-anchor: middle; pointer-events: none; letter-spacing: .01em;
+}
+
+.crumb-dot { fill: var(--crumb); stroke: var(--crumb-edge); stroke-width: 1.2; }
+.pile, .crumbs, .bubbles { pointer-events: none; }
+
+.ant { cursor: pointer; }
+.ant-hit { fill: transparent; }
+.ant .b { fill: var(--ant); }
+.ant .leg, .ant .feeler { fill: none; stroke: var(--ant); stroke-linecap: round; }
+.ant .leg { stroke-width: 1.8; }
+.ant .feeler { stroke-width: 1.4; }
+.ant .eye { fill: var(--ant-eye); }
+.ant .pupil { fill: var(--ant-pupil); }
+.ant .smile { fill: none; stroke: var(--ant-smile); stroke-width: 1.1; stroke-linecap: round; }
+.ant .carried { display: none; }
+.ant.carrying .carried { display: inline; }
+.legs-a { animation: legA .28s steps(1) infinite; }
+.legs-b { animation: legB .28s steps(1) infinite; }
+@keyframes legA { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes legB { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+
+.bubble rect, .bubble path { fill: var(--bubble); }
+.bubble text {
+  font-family: var(--font-display); font-weight: 700; font-size: 13px;
+  fill: var(--bubble-ink); text-anchor: middle;
+}
+
+/* motion off: paused by the viewer, or reduced motion on first load */
+.still .legs-a { animation: none; opacity: 1; }
+.still .legs-b { animation: none; opacity: 0; }
+.still .cloud, .still .star { animation: none; }
+
+/* ---------- controls ---------- */
+.hud { position: relative; z-index: 2; display: flex; padding-block: 16px; pointer-events: none; }
+.card {
+  pointer-events: auto;
+  display: grid; gap: 10px;
+  max-width: 21rem; min-width: 0;
+  padding: 14px 16px 12px;
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: 18px;
+}
+.eyebrow {
+  margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+h1 {
+  margin: 0; font-family: var(--font-display); font-weight: 700;
+  font-size: 1.45rem; line-height: 1.1; text-wrap: balance;
+}
+.how, .count { margin: 0; }
+.count { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.count strong { color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: 700 14px/1 var(--font-body);
+  padding: 9px 13px; border-radius: 999px; cursor: pointer;
+  color: var(--ink); background: transparent; border: 1.5px solid var(--card-border);
+}
+.btn:hover { border-color: var(--ink-soft); }
+.btn.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { border-color: transparent; padding-inline: 4px; color: var(--ink-soft); text-decoration: underline; }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card.folded { padding: 6px 12px; }
+.card.folded > :not(.fold-row) { display: none; }
+</style>
+
+<div class="scene" id="scene">
+  <svg id="farm" role="group" preserveAspectRatio="xMidYMax meet"
+       aria-label="Formigueiro em corte. Clique na terra para soltar uma migalha."></svg>
+  <div class="glass" aria-hidden="true"></div>
+</div>
+
+<main class="hud">
+  <section class="card" id="card">
+    <p class="eyebrow">Antfarm · protótipo de fundo</p>
+    <h1>Formigueiro em corte</h1>
+    <p class="how">Clique na terra para soltar uma migalha. A formiga mais próxima busca e leva até a Entrega. Clique numa formiga para dar oi.</p>
+    <div class="row">
+      <button type="button" class="btn primary" id="drop">Soltar migalha</button>
+      <button type="button" class="btn" id="toggle" aria-pressed="false">Pausar movimento</button>
+    </div>
+    <p class="count" aria-live="polite">Migalhas na Entrega: <strong id="count">0</strong></p>
+    <div class="row fold-row">
+      <button type="button" class="btn quiet" id="fold" aria-expanded="true">Ver só o fundo</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('farm');
+  const root = document.documentElement;
+  const $ = id => document.getElementById(id);
+  const mk = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  };
+
+  const LABELS = {
+    discovery: 'Descoberta', spec: 'Spec', arch: 'Arquitetura', proto: 'Protótipo',
+    design: 'Design', build: 'Construção', review: 'Revisão', delivery: 'Entrega'
+  };
+  const HELLOS = ['Oi!', 'Tudo certo!', 'Já volto!', 'Trabalhando!'];
+
+  // Two arrangements of the same anthill: landscape and portrait.
+  const LAYOUTS = {
+    wide: {
+      w: 1200, h: 800, surface: 140, sun: [1020, 66], font: 16, bend: 1, ants: 7, pace: 1, antScale: 1.15,
+      clouds: [[420, 52, 1], [700, 84, .8], [880, 40, .7]],
+      nodes: {
+        gate: { x: 600, y: 0 }, j1: { x: 600, y: 250 },
+        discovery: { x: 320, y: 300, rx: 92, ry: 46 }, spec: { x: 890, y: 305, rx: 80, ry: 42 },
+        j2: { x: 585, y: 405 },
+        arch: { x: 235, y: 475, rx: 96, ry: 46 }, proto: { x: 960, y: 490, rx: 84, ry: 42 },
+        j3: { x: 615, y: 555 },
+        design: { x: 400, y: 650, rx: 86, ry: 44 }, build: { x: 815, y: 640, rx: 104, ry: 52 },
+        review: { x: 170, y: 700, rx: 84, ry: 42 }, delivery: { x: 1040, y: 715, rx: 88, ry: 44 }
+      }
+    },
+    tall: {
+      w: 640, h: 1040, surface: 130, sun: [545, 58], font: 19, bend: .8, ants: 5, pace: .85, antScale: 1,
+      clouds: [[170, 44, .8], [400, 76, .7]],
+      nodes: {
+        gate: { x: 320, y: 0 }, j1: { x: 320, y: 225 },
+        discovery: { x: 150, y: 285, rx: 80, ry: 46 }, spec: { x: 495, y: 300, rx: 74, ry: 44 },
+        j2: { x: 312, y: 395 },
+        arch: { x: 140, y: 470, rx: 84, ry: 46 }, proto: { x: 505, y: 490, rx: 78, ry: 44 },
+        j3: { x: 325, y: 575 },
+        design: { x: 150, y: 665, rx: 78, ry: 46 }, build: { x: 480, y: 680, rx: 92, ry: 50 },
+        review: { x: 165, y: 860, rx: 80, ry: 46 }, delivery: { x: 470, y: 880, rx: 84, ry: 48 }
+      }
+    }
+  };
+  const EDGES = [
+    ['gate', 'j1', 6], ['j1', 'discovery', -26], ['j1', 'spec', 24], ['j1', 'j2', 12],
+    ['j2', 'arch', 24], ['j2', 'proto', -26], ['j2', 'j3', -12], ['j3', 'design', -20],
+    ['j3', 'build', 22], ['arch', 'review', -18], ['build', 'delivery', 20],
+    ['spec', 'proto', 22], ['design', 'review', 16]
+  ];
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let L, mode, nodes, edges, adj, samples, layers = {};
+  let ants = [], crumbs = [], stored = 0, paused = reduce, seed = 1;
+
+  const rnd = () => (seed = (seed * 16807) % 2147483647, (seed - 1) / 2147483646);
+  const between = (a, b) => a + rnd() * (b - a);
+
+  /* ---------- scenery ---------- */
+  function build(name) {
+    mode = name; L = LAYOUTS[name]; seed = 20261130;
+    svg.textContent = '';
+    svg.setAttribute('viewBox', `0 0 ${L.w} ${L.h}`);
+    const N = JSON.parse(JSON.stringify(L.nodes));
+    const gx = N.gate.x;
+    const sy = x => L.surface + 5 * Math.sin(x / 90) + 3 * Math.sin(x / 37 + 1) - 24 * Math.exp(-(((x - gx) / 40) ** 2));
+    N.gate.y = sy(gx) + 22;
+    nodes = N;
+    const x0 = -1400, x1 = L.w + 1400, yb = L.h + 1600;
+
+    const defs = mk('defs', null, svg);
+    const grad = mk('linearGradient', { id: 'skyGrad', gradientUnits: 'userSpaceOnUse', x1: 0, y1: L.surface - 240, x2: 0, y2: L.surface }, defs);
+    mk('stop', { offset: 0, style: 'stop-color:var(--sky-1)' }, grad);
+    mk('stop', { offset: 1, style: 'stop-color:var(--sky-2)' }, grad);
+    mk('rect', { x: x0, y: -3000, width: x1 - x0, height: 3000 + L.surface + 40, fill: 'url(#skyGrad)' }, svg);
+
+    const sky = layers.sky = mk('g', { class: 'sky' }, svg);
+    for (let i = 0; i < 34; i++) {
+      mk('circle', {
+        class: 'star', cx: between(-300, L.w + 300).toFixed(0), cy: between(L.surface - 420, L.surface - 30).toFixed(0),
+        r: between(.8, 1.8).toFixed(1), style: `animation-delay:${(-between(0, 4)).toFixed(2)}s`
+      }, sky);
+    }
+    mk('circle', { class: 'halo', cx: L.sun[0], cy: L.sun[1], r: 50 }, sky);
+    mk('circle', { class: 'sun', cx: L.sun[0], cy: L.sun[1], r: 28 }, sky);
+    L.clouds.forEach(([cx, cy, sc], i) => {
+      const drift = mk('g', { class: 'cloud', style: `animation-duration:${50 + i * 17}s` }, sky);
+      const g = mk('g', { transform: `translate(${cx} ${cy}) scale(${sc})` }, drift);
+      [[0, 0, 34, 15], [-24, 5, 20, 11], [26, 6, 22, 11], [6, -10, 20, 13]]
+        .forEach(([x, y, rx, ry]) => mk('ellipse', { cx: x, cy: y, rx, ry }, g));
+    });
+
+    const line = fn => { let d = ''; for (let x = x0; x <= x1; x += 12) d += (d ? 'L' : 'M') + x + ' ' + fn(x).toFixed(1); return d; };
+    const close = `L${x1} ${yb}L${x0} ${yb}Z`;
+    const surfaceD = line(sy);
+    mk('path', { class: 'soil-1', d: surfaceD + close }, svg);
+    [.26, .52, .78].forEach((f, i) => {
+      const base = L.surface + (L.h - L.surface) * f;
+      mk('path', { class: 'soil-' + (i + 2), d: line(x => base + 14 * Math.sin(x / 140 + i * 2) + 6 * Math.sin(x / 53 + i)) + close }, svg);
+    });
+    for (let i = 0; i < 120; i++) {
+      const x = between(-500, L.w + 500), y = between(L.surface + 34, L.h + 260), r = between(2.5, 8);
+      mk('ellipse', {
+        class: i % 3 ? 'pebble' : 'pebble light', cx: x.toFixed(0), cy: y.toFixed(0), rx: r.toFixed(1), ry: (r * between(.55, .8)).toFixed(1),
+        transform: `rotate(${between(-30, 30).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})`
+      }, svg);
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = between(-200, L.w + 200), n = 3 + Math.floor(rnd() * 3);
+      let y = sy(x), cx = x, d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+      for (let k = 0; k < n; k++) {
+        const nx = cx + between(-16, 16), ny = y + between(14, 24);
+        d += `Q${(cx + between(-10, 10)).toFixed(1)} ${(y + 8).toFixed(1)} ${nx.toFixed(1)} ${ny.toFixed(1)}`;
+        cx = nx; y = ny;
+      }
+      if (Math.abs(x - gx) > 70) mk('path', { class: 'root', d }, svg);
+    }
+
+    mk('path', { class: 'turf', d: surfaceD }, svg);
+    const grass = mk('g', null, svg);
+    for (let x = x0 + 200; x < x1 - 200; x += between(9, 15)) {
+      const y = sy(x), h = between(7, 17), dx = between(-6, 6), dark = rnd() < .5;
+      if (Math.abs(x - gx) < 15) continue;
+      mk('path', { class: dark ? 'blade dark' : 'blade', d: `M${x.toFixed(1)} ${y.toFixed(1)}q${(dx * .3).toFixed(1)} ${(-h * .6).toFixed(1)} ${dx.toFixed(1)} ${(-h).toFixed(1)}` }, grass);
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = between(30, L.w - 30), h = between(15, 24), y = sy(x);
+      if (Math.abs(x - gx) < 60) continue;
+      const f = mk('g', null, svg);
+      mk('path', { class: 'blade dark', d: `M${x.toFixed(1)} ${y.toFixed(1)}v${(-h).toFixed(1)}` }, f);
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * 2 / 5;
+        mk('circle', { class: 'petal', cx: (x + Math.cos(a) * 3.6).toFixed(1), cy: (y - h + Math.sin(a) * 3.6).toFixed(1), r: 2.8 }, f);
+      }
+      mk('circle', { class: 'pollen', cx: x.toFixed(1), cy: (y - h).toFixed(1), r: 2.3 }, f);
+    }
+    mk('ellipse', { class: 'hole', cx: gx, cy: (sy(gx) + 3).toFixed(1), rx: 13, ry: 5.5 }, svg);
+
+    // tunnels: every dark outline first, then every light fill, so junctions merge
+    const gEdge = mk('g', { class: 't-edge' }, svg), gFill = mk('g', { class: 't-fill' }, svg);
+    edges = []; adj = {};
+    for (const k in N) adj[k] = [];
+    EDGES.forEach(([a, b, bend]) => {
+      const A = N[a], B = N[b];
+      const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy), k = bend * L.bend;
+      const cx = (A.x + B.x) / 2 - dy / len * k, cy = (A.y + B.y) / 2 + dx / len * k;
+      const d = `M${A.x} ${A.y.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${B.x} ${B.y.toFixed(1)}`;
+      mk('path', { d }, gEdge);
+      const geom = mk('path', { d }, gFill);
+      const e = { a, b, geom, len: geom.getTotalLength() };
+      edges.push(e);
+      adj[a].push({ e, other: b });
+      adj[b].push({ e, other: a });
+    });
+    for (const k in N) {
+      const n = N[k];
+      if (n.rx) mk('ellipse', { cx: n.x, cy: n.y, rx: n.rx + 4, ry: n.ry + 4 }, gEdge);
+      else { mk('circle', { cx: n.x, cy: n.y, r: 17 }, gEdge); mk('circle', { class: 'joint', cx: n.x, cy: n.y, r: 13 }, gFill); }
+    }
+    const gCh = mk('g', null, svg);
+    for (const k in N) {
+      const n = N[k];
+      if (!n.rx) continue;
+      const g = mk('g', { class: 'chamber', tabindex: 0, role: 'button', 'aria-label': `Soltar migalha na câmara ${LABELS[k]}`, 'data-node': k }, gCh);
+      mk('ellipse', { cx: n.x, cy: n.y, rx: n.rx, ry: n.ry }, g);
+      mk('text', { class: 'label', x: n.x, y: n.y - n.ry + L.font + 6, 'font-size': L.font }, g).textContent = LABELS[k];
+    }
+
+    layers.pile = mk('g', { class: 'pile' }, svg);
+    layers.crumbs = mk('g', { class: 'crumbs' }, svg);
+    layers.ants = mk('g', null, svg);
+    layers.bubbles = mk('g', { class: 'bubbles' }, svg);
+
+    samples = [];
+    for (const e of edges) {
+      for (let d = 0; d <= e.len; d += 8) {
+        const p = e.geom.getPointAtLength(d);
+        samples.push({ e, d, x: p.x, y: p.y });
+      }
+    }
+
+    ants = []; crumbs = [];
+    for (let i = 0; i < L.ants; i++) {
+      const e = edges[Math.floor(Math.random() * edges.length)];
+      const a = {
+        edge: e, dist: Math.random() * e.len, dir: Math.random() < .5 ? 1 : -1,
+        speed: (44 + Math.random() * 26) * L.pace, state: 'wander', route: [], crumb: null,
+        greetUntil: 0, hop: 0, flip: 1, ang: null, x: 0, y: 0, g: makeAnt(i)
+      };
+      ants.push(a);
+      place(a);
+    }
+    drawPile();
+  }
+
+  function makeAnt(i) {
+    const g = mk('g', { class: 'ant' }, layers.ants);
+    mk('circle', { class: 'ant-hit', r: 18 }, g);
+    mk('path', { class: 'leg legs-a', d: 'M-5 3L-9 11M0 3L1 11M5 3L10 10' }, g);
+    mk('path', { class: 'leg legs-b', d: 'M-5 3L-3 11M0 3L-4 11M5 3L6 11' }, g);
+    mk('ellipse', { class: 'b', cx: -11, cy: 0, rx: 8.5, ry: 6.5 }, g);
+    mk('ellipse', { class: 'b', cx: 0, cy: .5, rx: 5.5, ry: 4.5 }, g);
+    mk('ellipse', { cx: 4.6, cy: 0, rx: 1.9, ry: 4.7, style: `fill:var(--scarf-${i % 7 + 1})` }, g);
+    mk('path', { class: 'feeler', d: 'M12 -6q3 -6 7 -5M9 -7q1 -6 5 -7' }, g);
+    mk('circle', { class: 'b', cx: 10, cy: -1.5, r: 6.2 }, g);
+    mk('circle', { class: 'eye', cx: 12, cy: -3, r: 2.5 }, g);
+    mk('circle', { class: 'pupil', cx: 12.9, cy: -2.8, r: 1.2 }, g);
+    mk('path', { class: 'smile', d: 'M10.5 1.2q2.3 2 4.6 -.2' }, g);
+    mk('circle', { class: 'crumb-dot carried', cx: 18, cy: -10, r: 4.4 }, g);
+    return g;
+  }
+
+  function place(a) {
+    const e = a.edge, d = Math.max(0, Math.min(e.len, a.dist));
+    const p = e.geom.getPointAtLength(d);
+    const q = e.geom.getPointAtLength(Math.max(0, Math.min(e.len, d + a.dir * 4)));
+    let ang = (q.x === p.x && q.y === p.y) ? (a.ang ?? 0) : Math.atan2(q.y - p.y, q.x - p.x);
+    if (a.dir < 0 && d < 4 || a.dir > 0 && d > e.len - 4) ang = a.ang ?? ang; // keep heading at the very end of an edge
+    if (a.ang === null) a.ang = ang;
+    let da = ang - a.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+    a.ang += da * .3;
+    const c = Math.cos(a.ang);
+    if (c > .25) a.flip = 1; else if (c < -.25) a.flip = -1;
+    a.x = p.x; a.y = p.y;
+    const s = L.antScale;
+    a.g.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - a.hop).toFixed(1)}) rotate(${(a.ang * 180 / Math.PI).toFixed(1)}) scale(${s} ${s * a.flip})`);
+  }
+
+  /* ---------- routes ---------- */
+  function shortest(from, goals) {
+    const dist = {}, prev = {}, done = new Set();
+    for (const k in nodes) dist[k] = Infinity;
+    dist[from] = 0;
+    for (;;) {
+      let u = null;
+      for (const k in dist) if (!done.has(k) && (u === null || dist[k] < dist[u])) u = k;
+      if (u === null || dist[u] === Infinity) break;
+      done.add(u);
+      for (const { e, other } of adj[u]) {
+        if (dist[u] + e.len < dist[other]) { dist[other] = dist[u] + e.len; prev[other] = { e, from: u }; }
+      }
+    }
+    let best = goals[0];
+    for (const g of goals) if (dist[g] < dist[best]) best = g;
+    const path = [];
+    for (let cur = best; cur !== from; cur = prev[cur].from) path.unshift(prev[cur].e);
+    return { cost: dist[best], edges: path };
+  }
+
+  function planTo(a, goals) {
+    const e = a.edge, d = Math.max(0, Math.min(e.len, a.dist));
+    let best = null;
+    for (const o of [{ n: e.a, dir: -1, d }, { n: e.b, dir: 1, d: e.len - d }]) {
+      const s = shortest(o.n, goals), c = o.d + s.cost;
+      if (!best || c < best.c) best = { c, dir: o.dir, edges: s.edges };
+    }
+    a.dir = best.dir;
+    a.route = best.edges.slice();
+  }
+
+  function assign() {
+    for (const c of crumbs) {
+      if (c.owner) continue;
+      let best = null, bd = Infinity;
+      for (const a of ants) {
+        if (a.state !== 'wander') continue;
+        const d = Math.hypot(a.x - c.x, a.y - c.y);
+        if (d < bd) { bd = d; best = a; }
+      }
+      if (!best) return;
+      c.owner = best; best.crumb = c; best.state = 'fetch';
+      if (best.edge === c.e) { best.dir = c.d >= best.dist ? 1 : -1; best.route = []; }
+      else { planTo(best, [c.e.a, c.e.b]); best.route.push(c.e); }
+    }
+  }
+
+  function arrive(a, n) {
+    if (a.state === 'carry' && n === 'delivery') store(a);
+    if (!a.route.length && a.state === 'carry') a.route = shortest(n, ['delivery']).edges;
+    if (!a.route.length && a.state === 'fetch') { if (a.crumb) a.crumb.owner = null; a.crumb = null; a.state = 'wander'; }
+    let next = a.route.shift();
+    if (!next) {
+      const others = adj[n].filter(o => o.e !== a.edge), from = others.length ? others : adj[n];
+      next = from[Math.floor(Math.random() * from.length)].e;
+    }
+    a.edge = next;
+    a.dir = next.a === n ? 1 : -1;
+    a.dist = a.dir > 0 ? 0 : next.len;
+  }
+
+  function pickUp(a) {
+    const c = a.crumb;
+    c.el.remove();
+    crumbs.splice(crumbs.indexOf(c), 1);
+    a.crumb = null; a.state = 'carry';
+    a.g.classList.add('carrying');
+    planTo(a, ['delivery']);
+  }
+
+  function store(a) {
+    a.state = 'wander';
+    a.g.classList.remove('carrying');
+    stored++;
+    $('count').textContent = stored;
+    drawPile();
+  }
+
+  function drawPile() {
+    layers.pile.textContent = '';
+    const n = nodes.delivery;
+    for (let i = 0; i < Math.min(stored, 18); i++) {
+      const col = i % 6, row = Math.floor(i / 6);
+      mk('circle', { class: 'crumb-dot', cx: n.x - 25 + col * 10 + (row % 2 ? 5 : 0), cy: n.y + n.ry - 11 - row * 7, r: 4.4 }, layers.pile);
+    }
+  }
+
+  /* ---------- crumbs and greetings ---------- */
+  function dropAt(tx, ty, fromX, fromY) {
+    if (crumbs.length >= 10) return;
+    let s = samples[0], bd = Infinity;
+    for (const p of samples) {
+      const d = (p.x - tx) ** 2 + (p.y - ty) ** 2;
+      if (d < bd) { bd = d; s = p; }
+    }
+    const c = { e: s.e, d: s.d, x: s.x, y: s.y, cx: paused ? s.x : fromX, cy: paused ? s.y : fromY, owner: null };
+    c.el = mk('circle', { class: 'crumb-dot', r: 5, cx: c.cx.toFixed(1), cy: c.cy.toFixed(1) }, layers.crumbs);
+    crumbs.push(c);
+    assign();
+  }
+
+  function greet(a) {
+    const now = performance.now();
+    if (!a || a.greetUntil > now) return;
+    a.greetUntil = now + 1500;
+    const t = HELLOS[Math.floor(Math.random() * HELLOS.length)], w = t.length * 7.6 + 18;
+    const g = mk('g', { class: 'bubble', transform: `translate(${a.x.toFixed(1)} ${(a.y - 30).toFixed(1)})` }, layers.bubbles);
+    mk('rect', { x: -w / 2, y: -22, width: w, height: 22, rx: 11 }, g);
+    mk('path', { d: 'M-5 -1l5 7 5 -7z' }, g);
+    mk('text', { x: 0, y: -6.5 }, g).textContent = t;
+    setTimeout(() => g.remove(), 1500);
+  }
+
+  /* ---------- loop ---------- */
+  function stepAnt(a, dt, now) {
+    if (a.greetUntil > now) { a.hop = Math.abs(Math.sin((a.greetUntil - now) / 110)) * 4; place(a); return; }
+    a.hop = 0;
+    const move = a.speed * dt * (a.state === 'wander' ? 1 : 1.5);
+    a.dist += a.dir * move;
+    if (a.dist >= a.edge.len || a.dist <= 0) arrive(a, a.dir > 0 ? a.edge.b : a.edge.a);
+    else if (a.state === 'fetch' && a.crumb && a.edge === a.crumb.e && Math.abs(a.dist - a.crumb.d) <= Math.max(4, move)) pickUp(a);
+    place(a);
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    // A slow or throttled tab gets several small steps per frame, so the ants keep their real pace.
+    let budget = Math.min(.5, (now - last) / 1000);
+    last = now;
+    while (!paused && budget > 0) {
+      const dt = Math.min(.05, budget);
+      budget -= dt;
+      if (crumbs.some(c => !c.owner)) assign();
+      for (const a of ants) stepAnt(a, dt, now);
+      for (const c of crumbs) {
+        if (c.cx === c.x && c.cy === c.y) continue;
+        c.cx += (c.x - c.cx) * Math.min(1, dt * 10);
+        c.cy += (c.y - c.cy) * Math.min(1, dt * 10);
+        if (Math.abs(c.cx - c.x) + Math.abs(c.cy - c.y) < .5) { c.cx = c.x; c.cy = c.y; }
+        c.el.setAttribute('cx', c.cx.toFixed(1));
+        c.el.setAttribute('cy', c.cy.toFixed(1));
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- input ---------- */
+  function toSvg(ev) {
+    const pt = svg.createSVGPoint();
+    pt.x = ev.clientX; pt.y = ev.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  svg.addEventListener('click', ev => {
+    const antEl = ev.target.closest('.ant');
+    if (antEl) { greet(ants.find(a => a.g === antEl)); return; }
+    const p = toSvg(ev);
+    dropAt(p.x, p.y, p.x, p.y);
+  });
+
+  svg.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const ch = ev.target.closest('.chamber');
+    if (!ch) return;
+    ev.preventDefault();
+    const n = nodes[ch.getAttribute('data-node')];
+    dropAt(n.x, n.y, n.x, n.y - 40);
+  });
+
+  $('drop').addEventListener('click', () => {
+    const s = samples[Math.floor(Math.random() * samples.length)];
+    dropAt(s.x, s.y, s.x, L.surface - 30);
+  });
+
+  function setPaused(v) {
+    paused = v;
+    root.classList.toggle('still', v);
+    $('toggle').textContent = v ? 'Retomar movimento' : 'Pausar movimento';
+    $('toggle').setAttribute('aria-pressed', String(v));
+  }
+  $('toggle').addEventListener('click', () => setPaused(!paused));
+
+  $('fold').addEventListener('click', () => {
+    const folded = $('card').classList.toggle('folded');
+    $('fold').textContent = folded ? 'Mostrar controles' : 'Ver só o fundo';
+    $('fold').setAttribute('aria-expanded', String(!folded));
+  });
+
+  addEventListener('pointermove', ev => {
+    root.style.setProperty('--mx', ev.clientX + 'px');
+    root.style.setProperty('--my', ev.clientY + 'px');
+    if (reduce || !layers.sky) return;
+    const nx = ev.clientX / innerWidth - .5, ny = ev.clientY / innerHeight - .5;
+    layers.sky.style.transform = `translate(${(-nx * 16).toFixed(1)}px, ${(-ny * 6).toFixed(1)}px)`;
+  }, { passive: true });
+
+  const pickMode = () => innerWidth / innerHeight < .8 ? 'tall' : 'wide';
+  let resizeTimer;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { const m = pickMode(); if (m !== mode) build(m); }, 150);
+  });
+
+  build(pickMode());
+  setPaused(reduce);
+  requestAnimationFrame(frame);
+})();
+</script>

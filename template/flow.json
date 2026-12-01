@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "phases": [
+    {
+      "id": "ideation",
+      "title": "Ideation",
+      "gate": true,
+      "skip_when": "not_requested",
+      "steps": [
+        { "id": "interrogate", "agent": "interrogator" },
+        { "id": "challenge", "agent": "critic", "after": ["interrogate"] },
+        {
+          "id": "explore",
+          "agents": [
+            { "id": "architect", "when": "touches:architecture" },
+            { "id": "prototyper", "when": "open_design_question" }
+          ],
+          "after": ["challenge"]
+        },
+        { "id": "record", "agent": "keeper", "after": ["explore"] }
+      ],
+      "links": [
+        ["interrogator", "critic"],
+        ["architect", "designer"],
+        ["architect", "prototyper"]
+      ]
+    },
+    {
+      "id": "construction",
+      "title": "Construction",
+      "gate": true,
+      "steps": [
+        { "id": "design", "agent": { "id": "designer", "when": "needs_design" } },
+        { "id": "contract", "agent": { "id": "builder", "when": "has_api" } },
+        {
+          "id": "implement",
+          "agents": [
+            { "id": "builder", "when": "has_api" },
+            { "id": "builder", "when": "has_interface" },
+            { "id": "builder", "when": "local_change" }
+          ],
+          "after": ["contract", "design"]
+        },
+        { "id": "review", "agent": { "id": "reviewer", "when": "trigger:any" }, "after": ["implement"] },
+        { "id": "report", "agent": "builder", "after": ["review"] },
+        { "id": "suggestions", "agent": "critic", "after": ["report"] },
+        { "id": "consolidate", "agent": "keeper", "after": ["suggestions"] }
+      ],
+      "links": [
+        ["builder", "designer"],
+        ["builder", "reviewer"],
+        ["builder", "keeper"]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "session_id": "<SESSION_ID>",
+  "transcript_path": "<HOME>\\.claude\\projects\\<PROJECT_SLUG>\\<SESSION_ID>.jsonl",
+  "cwd": "<PROJECT>",
+  "hook_event_name": "SessionStart",
+  "source": "startup"
+}

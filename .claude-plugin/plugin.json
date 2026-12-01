@@ -1,0 +1,8 @@
+{
+  "name": "antfarm",
+  "version": "0.0.0",
+  "description": "Installs the Antfarm team of subagents, its hooks and its panel into a project.",
+  "author": { "name": "juanfernandez13" },
+  "license": "MIT",
+  "keywords": ["subagents", "hooks", "panel"]
+}
